@@ -80,7 +80,7 @@ const PHONE_TEMPLATE = {
 //   EMULY_TEMPLATE_REPO=owner/name  EMULY_TEMPLATE_REPOSITORY_ID=<id>  EMULY_TEMPLATE_REF=<branch>
 //   EMULY_DEVCONTAINER_PATH=.devcontainer/phone/devcontainer.json
 //   (Google Play phones: EMULY_PLAYSTORE_DEVCONTAINER_PATH=.devcontainer/phone-playstore/devcontainer.json)
-// These two paths are for Android 16. An older Android always uses its path in lib/shared/phone-images.ts.
+// For older versions append _11 through _15 to either variable (docs/SELF-HOST.md).
 // A prebuild matches only one branch and one devcontainer path. Without the path the create call
 // sends none, GitHub skips the prebuild (the codespace shows prebuild=false) and every phone
 // installs Android from the start. Found on 8 Dec 2026 while testing a fork.
@@ -89,9 +89,12 @@ export function templateRepository(playStore = false, version = DEFAULT_ANDROID_
   const custom = Boolean(process.env.EMULY_TEMPLATE_REPO);
   const repository = custom ? process.env.EMULY_TEMPLATE_REPO! : PHONE_TEMPLATE.repository;
   const repositoryId = custom ? Number(process.env.EMULY_TEMPLATE_REPOSITORY_ID) : PHONE_TEMPLATE.repositoryId;
-  const devcontainerPath = custom && version === DEFAULT_ANDROID_VERSION
-    ? (playStore ? process.env.EMULY_PLAYSTORE_DEVCONTAINER_PATH : process.env.EMULY_DEVCONTAINER_PATH) || undefined
-    : phoneImage(playStore, version).devcontainerPath;
+  const key = playStore ? "EMULY_PLAYSTORE_DEVCONTAINER_PATH" : "EMULY_DEVCONTAINER_PATH";
+  const standardPath = phoneImage(playStore, version).devcontainerPath;
+  // Existing Android 16 forks may rely on GitHub picking their default devcontainer.
+  const devcontainerPath = !custom ? standardPath : version === DEFAULT_ANDROID_VERSION
+    ? process.env[key] || undefined
+    : process.env[`${key}_${version}`] || standardPath;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository) || !Number.isSafeInteger(repositoryId) || repositoryId <= 0) {
     throw new PhoneInputError("EMULY_TEMPLATE_REPO needs a matching EMULY_TEMPLATE_REPOSITORY_ID. Unset both to use codewarnab/emuly.");
   }

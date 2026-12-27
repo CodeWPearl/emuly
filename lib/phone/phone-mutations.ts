@@ -948,7 +948,7 @@ export function createPhoneService({ database, github, clock = Date.now, maxPhon
     machines: (userId: number, repository: string) => github.machines(userId, repository),
     async create(userId: number, input: { repository: string; repositoryId: number; machine?: string; idleTimeoutMin: number; devcontainerPath?: string; ref?: string; devicePreset?: string; playStore?: boolean; androidVersion?: number; clientIp?: string; homeRepair?: boolean }) {
       if (input.devicePreset !== undefined && !devicePreset(input.devicePreset)) throw new PhoneInputError("Choose a valid phone type.");
-      const version = androidVersion(input.androidVersion ?? DEFAULT_ANDROID_VERSION);
+      const version = androidVersion(input.androidVersion === undefined ? DEFAULT_ANDROID_VERSION : input.androidVersion);
       if (!version) throw new PhoneInputError("Choose a valid Android version.");
       if (!/^[\w.-]+\/[\w.-]+$/.test(input.repository) || !Number.isSafeInteger(input.repositoryId)
         || input.repositoryId <= 0 || !validIdle(input.idleTimeoutMin)

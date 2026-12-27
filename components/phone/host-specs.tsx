@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { DEVICE_PRESETS } from "@/lib/shared/device-presets";
-import { FACTS, MARKS, type Support } from "./version-preview";
+import { androidLimits, MARKS, type Support } from "./version-preview";
 import s from "./host-specs.module.css";
 
 const icon = (d: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
@@ -22,20 +22,11 @@ const ICONS: Record<string, ReactNode> = {
 
 type Line = [Support, string];
 
-/** The limits of one Android version, one short line each. */
-function androidLimits(version: number): Line[] | string {
-  const facts = FACTS[version];
-  if (!facts) return "Android version";
-  const lines: Line[] = [];
-  if (facts.talkback === "no") lines.push(["no", "No TalkBack"]);
-  if (facts.talkback === "part") lines.push(["part", "Agents cannot read TalkBack"]);
-  if (facts.arm === "no") lines.push(["no", "No ARM-only apps"]);
-  if (version === 11) lines.push(["part", "Sound can be missing"]);
-  return lines.length ? lines : "No known limits";
-}
-
 function tip(name: string, value: string): Line[] | string {
-  if (name === "Android") return androidLimits(Number(value.replace("Android ", "")));
+  if (name === "Android") {
+    const limits = androidLimits(Number(value.replace("Android ", "")));
+    return limits.length ? limits : "No known limits";
+  }
   if (value === "Google Play") return [["yes", "Play Store"], ["no", "No root access"], ["part", "Some apps refuse emulators"]];
   if (value === "Full access") return [["yes", "Root access"], ["no", "No Play Store"]];
   if (name === "Screen") {

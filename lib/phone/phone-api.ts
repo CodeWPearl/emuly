@@ -81,7 +81,7 @@ export function createPhoneApi({ user, service, template, usage, defaults, clien
           return json({ error: "invalid_input", message: "play_store must be true or false. true makes a Google Play phone (no root).",
             field: "play_store", allowed: [true, false] }, 400);
         }
-        const version = androidVersion(body.android_version ?? DEFAULT_ANDROID_VERSION);
+        const version = androidVersion(body.android_version === undefined ? DEFAULT_ANDROID_VERSION : body.android_version);
         if (!version) {
           const allowed = ANDROID_VERSIONS.map(item => item.version);
           return json({ error: "invalid_input", message: `Choose android_version from: ${allowed.join(", ")}.`, field: "android_version", allowed }, 400);

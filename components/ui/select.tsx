@@ -7,12 +7,12 @@ export type SelectOption = { value: string; label: string; note?: string };
 
 /** A dropdown for a short, fixed list. `note` is a dim detail at the right of an option.
     `renderPreview` draws the option under the pointer or the arrow keys, beside the list. */
-export function Select({ id, value, onChange, options, renderPreview }: { id: string; value: string; onChange: (value: string) => void; options: readonly SelectOption[]; renderPreview?: (value: string) => ReactNode }) {
+export function Select({ id, describedBy, value, onChange, options, renderPreview }: { id: string; describedBy?: string; value: string; onChange: (value: string) => void; options: readonly SelectOption[]; renderPreview?: (value: string) => ReactNode }) {
   const root = useRef<HTMLSpanElement>(null);
   const [highlighted, setHighlighted] = useState<string>();
   return <span className={s.root} ref={root}>
     <Base.Root items={options} value={value} modal={false} onItemHighlighted={(next: string | undefined) => setHighlighted(next)} onValueChange={next => { if (next !== null) onChange(next); }}>
-      <Base.Trigger id={id} className={s.trigger}>
+      <Base.Trigger id={id} aria-describedby={describedBy} className={s.trigger}>
         <Base.Value className={s.value} />
         <Base.Icon className={s.icon}>
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m5 6.2 3-3 3 3M5 9.8l3 3 3-3" /></svg>

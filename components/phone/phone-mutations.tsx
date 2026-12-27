@@ -67,7 +67,7 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
   }, [result, router]);
   return <>
     <Button onClick={() => { void show(); }}>New phone</Button>
-    {open && <Dialog title="New phone" className={sheet.sheet} drawer close={() => { if (!pending) setOpen(false); }}>
+    {open && <Dialog title="New phone" className={sheet.sheet} drawer dismissible={!pending} close={() => setOpen(false)}>
       {!options ? <NewPhoneSkeleton />
       : options.message ? <div className={s.createForm}>
         <p className={s.createError} role="alert">{options.message}</p>

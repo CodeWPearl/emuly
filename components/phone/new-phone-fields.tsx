@@ -6,7 +6,7 @@ import { DEFAULT_DEVICE_PRESET, DEVICE_PRESETS } from "@/lib/shared/device-prese
 import { IDLE_MAX, IDLE_MIN, IDLE_PRESETS, idleLabel } from "@/lib/shared/idle";
 import { ANDROID_VERSIONS, DEFAULT_ANDROID_VERSION } from "@/lib/shared/phone-images";
 import { DevicePreview } from "./device-preview";
-import { VersionPreview } from "./version-preview";
+import { androidLimits, VersionPreview } from "./version-preview";
 import f from "./new-phone-fields.module.css";
 
 const TYPES = DEVICE_PRESETS.map(item => ({ value: item.id, label: item.label, note: item.width ? `${item.width} × ${item.height}` : undefined }));
@@ -17,6 +17,7 @@ const IDLE = [...IDLE_PRESETS.map(minutes => ({ value: String(minutes), label: i
 export function NewPhoneFields({ defaultIdle }: { defaultIdle: number }) {
   const [preset, setPreset] = useState(DEFAULT_DEVICE_PRESET);
   const [version, setVersion] = useState(DEFAULT_ANDROID_VERSION);
+  const limits = androidLimits(version);
   const [play, setPlay] = useState(false);
   const [idle, setIdle] = useState((IDLE_PRESETS as readonly number[]).includes(defaultIdle) ? String(defaultIdle) : "custom");
   const [custom, setCustom] = useState(String(defaultIdle));
@@ -25,7 +26,8 @@ export function NewPhoneFields({ defaultIdle }: { defaultIdle: number }) {
     <p className={f.specs}>4 cores<i />16 GB RAM<i />32 GB disk</p>
     <div className={f.rows}>
       <div><label htmlFor="np-type">Phone type</label><span className={f.control}><Select id="np-type" value={preset} onChange={setPreset} options={TYPES} renderPreview={shown => <DevicePreview shown={shown} />} /></span></div>
-      <div><label htmlFor="np-android">Android version</label><span className={f.control}><Select id="np-android" value={String(version)} onChange={value => setVersion(Number(value))} options={VERSIONS} renderPreview={shown => <VersionPreview shown={shown} />} /></span></div>
+      <div><label htmlFor="np-android">Android version</label><span className={f.control}><Select id="np-android" describedBy="np-limits" value={String(version)} onChange={value => setVersion(Number(value))} options={VERSIONS} renderPreview={shown => <VersionPreview shown={shown} />} /></span></div>
+      <p id="np-limits" className={f.limits} role="status" aria-atomic="true">{limits.map(([, text]) => text).join(" ")}</p>
       {/* Fixed when the phone is made: a Google Play phone has its own image (docs/play-store-plan.md). */}
       <div>
         <span className={f.label}><label htmlFor="np-play">Google Play</label><InfoTip label="About Google Play phones">

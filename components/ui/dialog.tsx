@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import s from "@/components/interaction.module.css";
-export function Dialog({ title, close, children, className, drawer }: { title: string; close: () => void; children: React.ReactNode; className?: string; drawer?: boolean }) {
+export function Dialog({ title, close, children, className, drawer, dismissible = true }: { title: string; close: () => void; children: React.ReactNode; className?: string; drawer?: boolean; dismissible?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -15,7 +15,7 @@ export function Dialog({ title, close, children, className, drawer }: { title: s
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
   const onPointerDown = (event: React.PointerEvent<HTMLDialogElement>) => {
     const dialog = ref.current!;
-    if (!drawer || !matchMedia("(max-width: 680px)").matches || (event.target as HTMLElement).closest("button, a, input, [role=listbox]")) return;
+    if (!dismissible || !drawer || !matchMedia("(max-width: 680px)").matches || (event.target as HTMLElement).closest("button, a, input, [role=listbox]")) return;
     if (event.clientY - dialog.getBoundingClientRect().top > 72) return;
     drag.current = { y: event.clientY, t: performance.now(), dy: 0 };
     dialog.setPointerCapture(event.pointerId);
@@ -32,7 +32,7 @@ export function Dialog({ title, close, children, className, drawer }: { title: s
     if (!state) return;
     drag.current = null;
     const speed = state.dy / (performance.now() - state.t);
-    const shut = state.dy > dialog.offsetHeight / 4 || (state.dy > 24 && speed > .5);
+    const shut = dismissible && (state.dy > dialog.offsetHeight / 4 || (state.dy > 24 && speed > .5));
     dialog.style.transition = "transform .28s cubic-bezier(.32,.72,0,1)";
     dialog.style.transform = shut ? "translateY(100%)" : "";
     if (shut) setTimeout(close, 260);
@@ -43,7 +43,7 @@ export function Dialog({ title, close, children, className, drawer }: { title: s
     const first = controls[0], last = controls[controls.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-  }} onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === ref.current) close(); }}>
-    <div className={s.dialogBody}><header><h2>{title}</h2><button onClick={close} aria-label={`Close ${title}`}>Esc</button></header>{children}</div>
+  }} onCancel={event => { event.preventDefault(); if (dismissible) close(); }} onClick={event => { if (dismissible && event.target === ref.current) close(); }}>
+    <div className={s.dialogBody}><header><h2>{title}</h2><button disabled={!dismissible} onClick={close} aria-label={`Close ${title}`}>Esc</button></header>{children}</div>
   </dialog>;
 }

@@ -1305,7 +1305,11 @@ async function create(args) {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--play-store") body.play_store = true;
-    else if (arg === "--android" && /^\d+$/.test(args[i + 1] ?? "")) body.android_version = Number(args[++i]);
+    else if (arg === "--android" && /^\d+$/.test(args[i + 1] ?? "")) {
+      const version = Number(args[++i]);
+      if (!Number.isSafeInteger(version)) throw new Error(usageLine);
+      body.android_version = version;
+    }
     // A value that starts with "--" is the next option, not a preset name.
     else if (arg === "--preset" && args[i + 1] && !args[i + 1].startsWith("--")) body.device_preset = args[++i];
     else if (arg === "--idle" && /^\d+$/.test(args[i + 1] ?? "")) body.idle_timeout_min = Number(args[++i]);
