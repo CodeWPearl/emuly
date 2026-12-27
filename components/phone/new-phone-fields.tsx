@@ -4,7 +4,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { Select } from "@/components/ui/select";
 import { DEFAULT_DEVICE_PRESET, DEVICE_PRESETS } from "@/lib/shared/device-presets";
 import { IDLE_MAX, IDLE_MIN, IDLE_PRESETS, idleLabel } from "@/lib/shared/idle";
-import { ANDROID_VERSIONS, androidVersion, DEFAULT_ANDROID_VERSION } from "@/lib/shared/phone-images";
+import { ANDROID_VERSIONS, DEFAULT_ANDROID_VERSION } from "@/lib/shared/phone-images";
 import { DevicePreview } from "./device-preview";
 import { VersionPreview } from "./version-preview";
 import f from "./new-phone-fields.module.css";
@@ -17,12 +17,9 @@ const IDLE = [...IDLE_PRESETS.map(minutes => ({ value: String(minutes), label: i
 export function NewPhoneFields({ defaultIdle }: { defaultIdle: number }) {
   const [preset, setPreset] = useState(DEFAULT_DEVICE_PRESET);
   const [version, setVersion] = useState(DEFAULT_ANDROID_VERSION);
-  const [wantsPlay, setPlay] = useState(false);
+  const [play, setPlay] = useState(false);
   const [idle, setIdle] = useState((IDLE_PRESETS as readonly number[]).includes(defaultIdle) ? String(defaultIdle) : "custom");
   const [custom, setCustom] = useState(String(defaultIdle));
-  const canPlay = !!androidVersion(version)?.playStore;
-  // An older Android turns Google Play off. The choice comes back with Android 16.
-  const play = canPlay && wantsPlay;
   return <>
     {/* Every phone uses the 4-core machine (PHONE_MACHINE in lib/github/github.ts). */}
     <p className={f.specs}>4 cores<i />16 GB RAM<i />32 GB disk</p>
@@ -30,13 +27,12 @@ export function NewPhoneFields({ defaultIdle }: { defaultIdle: number }) {
       <div><label htmlFor="np-type">Phone type</label><span className={f.control}><Select id="np-type" value={preset} onChange={setPreset} options={TYPES} renderPreview={shown => <DevicePreview shown={shown} />} /></span></div>
       <div><label htmlFor="np-android">Android version</label><span className={f.control}><Select id="np-android" value={String(version)} onChange={value => setVersion(Number(value))} options={VERSIONS} renderPreview={shown => <VersionPreview shown={shown} />} /></span></div>
       {/* Fixed when the phone is made: a Google Play phone has its own image (docs/play-store-plan.md). */}
-      <div data-off={!canPlay || undefined}>
+      <div>
         <span className={f.label}><label htmlFor="np-play">Google Play</label><InfoTip label="About Google Play phones">
-          Sign in with Google to get apps. Some developer tools do not work on this phone. Android 16 only.
+          Sign in with Google to get apps. Google Play phones have no root access, so you cannot install a system CA certificate.
         </InfoTip></span>
         <span className={f.end}>
-          {!canPlay && <small>Android 16 only</small>}
-          <input id="np-play" type="checkbox" role="switch" aria-checked={play} className={f.switch} disabled={!canPlay} checked={play} onChange={event => setPlay(event.target.checked)} />
+          <input id="np-play" type="checkbox" role="switch" aria-checked={play} className={f.switch} checked={play} onChange={event => setPlay(event.target.checked)} />
         </span>
       </div>
       <div>

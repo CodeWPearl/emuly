@@ -31,3 +31,9 @@ kvm_fix() {
 
 # set_cfg <file> <key> <value>: one key=value line in an AVD config.ini.
 set_cfg() { sed -i "/^$2[ ]*=/d" "$1"; echo "$2=$3" >> "$1"; }
+
+# Match only the API levels and image types offered in lib/shared/phone-images.ts.
+valid_phone_image() {
+  local pattern='^system-images;android-(30|31|33|34|35|36);google_apis(_playstore)?;x86_64$'
+  [[ "$1" =~ $pattern ]]
+}

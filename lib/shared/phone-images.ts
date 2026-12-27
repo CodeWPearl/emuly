@@ -1,9 +1,7 @@
 // The phone system images (docs/play-store-plan.md). A phone gets one when it is made,
 // from its own devcontainer and prebuild, and keeps it. phone/scripts/setup.sh accepts these
 // names only.
-// The image is also named or read in: phone/scripts/setup.sh (IMAGE_STANDARD, IMAGE_PLAYSTORE, IMAGE_ANDROID_*),
-// phone/scripts/prebuild.sh (the EMULY_IMAGE check), .devcontainer/phone-*/devcontainer.json
-// (EMULY_IMAGE), and phone/runner/runner.mjs (phoneImage reads the AVD config.ini).
+// Keep the devcontainer commands and valid_phone_image in phone/scripts/env.sh in sync.
 // The phones.play_store and phones.android_version columns record the choice. Change all of them together.
 export const PHONE_IMAGES = {
   standard: {
@@ -14,39 +12,34 @@ export const PHONE_IMAGES = {
     image: "system-images;android-36;google_apis_playstore;x86_64",
     devcontainerPath: ".devcontainer/phone-playstore/devcontainer.json",
   },
-  android15: {
-    image: "system-images;android-35;google_apis;x86_64",
-    devcontainerPath: ".devcontainer/phone-android-15/devcontainer.json",
-  },
-  android14: {
-    image: "system-images;android-34;google_apis;x86_64",
-    devcontainerPath: ".devcontainer/phone-android-14/devcontainer.json",
-  },
-  android13: {
-    image: "system-images;android-33;google_apis;x86_64",
-    devcontainerPath: ".devcontainer/phone-android-13/devcontainer.json",
-  },
-  android12: {
-    image: "system-images;android-31;google_apis;x86_64",
-    devcontainerPath: ".devcontainer/phone-android-12/devcontainer.json",
-  },
-  android11: {
-    image: "system-images;android-30;google_apis;x86_64",
-    devcontainerPath: ".devcontainer/phone-android-11/devcontainer.json",
-  },
 } as const;
 
-type PhoneImage = (typeof PHONE_IMAGES)[keyof typeof PHONE_IMAGES];
+type PhoneImage = { image: string; devcontainerPath: string };
 
-/** The Android versions of a new phone, newest first. playStore: null when there is no Google Play image for it. */
-export const ANDROID_VERSIONS: readonly { version: number; standard: PhoneImage; playStore: PhoneImage | null }[] = [
+function olderAndroid(version: number, api: number) {
+  const path = `.devcontainer/phone-android-${version}`;
+  return {
+    version,
+    standard: {
+      image: `system-images;android-${api};google_apis;x86_64`,
+      devcontainerPath: `${path}/devcontainer.json`,
+    },
+    playStore: {
+      image: `system-images;android-${api};google_apis_playstore;x86_64`,
+      devcontainerPath: `${path}-playstore/devcontainer.json`,
+    },
+  };
+}
+
+/** The Android versions of a new phone, newest first. */
+export const ANDROID_VERSIONS = [
   { version: 16, standard: PHONE_IMAGES.standard, playStore: PHONE_IMAGES.playStore },
-  { version: 15, standard: PHONE_IMAGES.android15, playStore: null },
-  { version: 14, standard: PHONE_IMAGES.android14, playStore: null },
-  { version: 13, standard: PHONE_IMAGES.android13, playStore: null },
-  { version: 12, standard: PHONE_IMAGES.android12, playStore: null },
-  { version: 11, standard: PHONE_IMAGES.android11, playStore: null },
-];
+  olderAndroid(15, 35),
+  olderAndroid(14, 34),
+  olderAndroid(13, 33),
+  olderAndroid(12, 31),
+  olderAndroid(11, 30),
+] as const;
 
 export const DEFAULT_ANDROID_VERSION = 16;
 
@@ -54,7 +47,7 @@ export function androidVersion(version: unknown) {
   return ANDROID_VERSIONS.find(item => item.version === version);
 }
 
-/** The image for a phone. An unknown version, or Google Play on a version without it, is a bug in the caller. */
+/** The image for a phone. An unknown version is a bug in the caller. */
 export function phoneImage(playStore: boolean, version = DEFAULT_ANDROID_VERSION): PhoneImage {
   const found = androidVersion(version);
   const image = playStore ? found?.playStore : found?.standard;

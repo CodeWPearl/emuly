@@ -38,6 +38,7 @@ test("/health fields never throw: failed reads give null, logged once; disk is c
 test("the Android image comes from the AVD config, and a missing line is Android 16", () => {
   const image = (path: string) => phoneImageOf(`hw.lcd.width=720\nimage.sysdir.1=${path}\ntag.id=x\n`);
   assert.deepEqual(image("system-images/android-30/google_apis/x86_64/"), { apiLevel: 30, playStore: false });
+  assert.deepEqual(image("system-images/android-30/google_apis_playstore/x86_64/"), { apiLevel: 30, playStore: true });
   assert.deepEqual(image("system-images/android-36/google_apis_playstore/x86_64/"), { apiLevel: 36, playStore: true });
   assert.deepEqual(phoneImageOf(""), { apiLevel: 36, playStore: false });
 });

@@ -30,7 +30,6 @@ function androidLimits(version: number): Line[] | string {
   if (facts.talkback === "no") lines.push(["no", "No TalkBack"]);
   if (facts.talkback === "part") lines.push(["part", "Agents cannot read TalkBack"]);
   if (facts.arm === "no") lines.push(["no", "No ARM-only apps"]);
-  if (version !== 16) lines.push(["no", "No Google Play"]);
   if (version === 11) lines.push(["part", "Sound can be missing"]);
   return lines.length ? lines : "No known limits";
 }

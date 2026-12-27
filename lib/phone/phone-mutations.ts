@@ -950,7 +950,6 @@ export function createPhoneService({ database, github, clock = Date.now, maxPhon
       if (input.devicePreset !== undefined && !devicePreset(input.devicePreset)) throw new PhoneInputError("Choose a valid phone type.");
       const version = androidVersion(input.androidVersion ?? DEFAULT_ANDROID_VERSION);
       if (!version) throw new PhoneInputError("Choose a valid Android version.");
-      if (input.playStore && !version.playStore) throw new PhoneInputError(`Google Play is not available on Android ${version.version}.`);
       if (!/^[\w.-]+\/[\w.-]+$/.test(input.repository) || !Number.isSafeInteger(input.repositoryId)
         || input.repositoryId <= 0 || !validIdle(input.idleTimeoutMin)
         || (input.devcontainerPath !== undefined && !/^\.?[\w./-]+\.json$/.test(input.devcontainerPath))

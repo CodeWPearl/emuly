@@ -169,7 +169,6 @@ size and density change. `GET /v1/phones` shows `device_preset`.
 change it later. `GET /v1/phones` shows `android_version`.
 
 - Send an older version only when the user asks for it, or must test an app on an older Android.
-- Google Play phones are Android 16 only. `play_store: true` with an older version answers **400**.
 - Android 13 cannot run apps that have only ARM code. Use an APK with x86_64 code, or another Android version.
 - Android 11 and 12 have no TalkBack. `talkback` answers **409** `talkback_unavailable`.
 - On Android 13 and 14 `spoken` can be null after the first TalkBack `on` of a new phone. Stop and start the phone, then try again.

@@ -33,7 +33,7 @@ export function VersionPreview({ shown }: { shown: string }) {
     </div>
     <p className={p.year}>{facts && `Released in ${facts.year}`}</p>
     <ul className={p.facts}>
-      <Fact label="Google Play" support={version.playStore ? "yes" : "no"} />
+      <Fact label="Google Play" support="yes" />
       <Fact label="Apps with only ARM code" support={facts?.arm ?? "part"} />
       <Fact label="TalkBack" support={facts?.talkback ?? "part"} />
     </ul>

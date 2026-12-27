@@ -64,7 +64,6 @@ export async function mutatePhone(_previous: MutationResult, form: FormData): Pr
       const playStore = form.get("playStore") === "1";
       const version = androidVersion(Number(form.get("androidVersion") ?? DEFAULT_ANDROID_VERSION));
       if (!version) throw new PhoneInputError("Choose a valid Android version.");
-      if (playStore && !version.playStore) throw new PhoneInputError(`Google Play is not available on Android ${version.version}.`);
       id = await phoneControl().create(user.id, {
         ...templateRepository(playStore, version.version), machine: PHONE_MACHINE.name, idleTimeoutMin: minutes, playStore, androidVersion: version.version,
         devicePreset: devicePreset(form.get("devicePreset"))?.id ?? DEFAULT_DEVICE_PRESET,

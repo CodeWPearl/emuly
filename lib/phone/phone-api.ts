@@ -86,10 +86,6 @@ export function createPhoneApi({ user, service, template, usage, defaults, clien
           const allowed = ANDROID_VERSIONS.map(item => item.version);
           return json({ error: "invalid_input", message: `Choose android_version from: ${allowed.join(", ")}.`, field: "android_version", allowed }, 400);
         }
-        if (playStore && !version.playStore) {
-          return json({ error: "invalid_input", message: `Google Play is not available on Android ${version.version}. Leave out play_store, or use Android ${DEFAULT_ANDROID_VERSION}.`,
-            field: "play_store", allowed: [false] }, 400);
-        }
         const id = await service.create(identity.id, { ...template(playStore, version.version), machine, idleTimeoutMin: idle, devicePreset: preset as string, playStore, androidVersion: version.version,
           clientIp: clientIp?.(request), homeRepair: identity.authKind === "session" });
         if (!baseUrl) return json({ id }, 201);

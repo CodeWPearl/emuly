@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { phoneImage } from "./phone-images.ts";
 import { DEVICE_PRESETS, deviceEnv, devicePreset } from "./device-presets.ts";
 
 test("device presets have unique shell-safe ids and give boot.sh plain values", () => {
@@ -14,13 +15,19 @@ test("device presets have unique shell-safe ids and give boot.sh plain values", 
   assert.match(deviceEnv("pixel_tablet"), /EMULY_DEVICE=pixel_tablet\nEMULY_LCD_WIDTH=2560\nEMULY_LCD_HEIGHT=1600\nEMULY_LCD_DENSITY=320/);
   // An unknown id falls back to generic, so nothing outside the list reaches the shell.
   assert.match(deviceEnv("x; rm -rf /"), /\nEMULY_PRESET=generic\n/);
-  assert.match(deviceEnv("generic", false, 15), /^EMULY_IMAGE='system-images;android-35;google_apis;x86_64'\n/);
-  assert.match(deviceEnv("generic", false, 14), /^EMULY_IMAGE='system-images;android-34;google_apis;x86_64'\n/);
-  assert.match(deviceEnv("generic", false, 13), /^EMULY_IMAGE='system-images;android-33;google_apis;x86_64'\n/);
-  assert.match(deviceEnv("generic", false, 12), /^EMULY_IMAGE='system-images;android-31;google_apis;x86_64'\n/);
-  assert.match(deviceEnv("generic", false, 11), /^EMULY_IMAGE='system-images;android-30;google_apis;x86_64'\n/);
-  assert.throws(() => deviceEnv("generic", true, 11), /No Google Play image for Android 11/);
+  assert.throws(() => deviceEnv("generic", true, 10), /No Google Play image for Android 10/);
   assert.match(deviceEnv("generic", true), /^EMULY_IMAGE='system-images;android-36;google_apis_playstore;x86_64'\n/);
+});
+
+test("every Android version prebuilds the same image the server sends", () => {
+  for (const [version, api] of [[11, 30], [12, 31], [13, 33], [14, 34], [15, 35], [16, 36]] as const) {
+    for (const play of [false, true]) {
+      const { devcontainerPath } = phoneImage(play, version);
+      const command = `EMULY_IMAGE='system-images;android-${api};google_apis${play ? "_playstore" : ""};x86_64'`;
+      assert.equal(deviceEnv("generic", play, version).split("\n")[0], command);
+      assert.ok(readFileSync(new URL(`../../${devcontainerPath}`, import.meta.url), "utf8").includes(command));
+    }
+  }
 });
 
 // The preset part of boot.sh, run on a fake config.ini. avdmanager writes 320x640 with no preset.

@@ -17,17 +17,11 @@ ph_begin kvm
 # (an old server, a bug) never puts a second 4 GB image on the disk. Then device.env from the server,
 # then the standard image. Only the known names count.
 IMAGE_STANDARD="system-images;android-36;google_apis;x86_64"     # Android 16, with root
-IMAGE_PLAYSTORE="system-images;android-36;google_apis_playstore;x86_64"  # Android 16, Google Play, no root
-IMAGE_ANDROID_15="system-images;android-35;google_apis;x86_64"   # Android 15, with root
-IMAGE_ANDROID_14="system-images;android-34;google_apis;x86_64"   # Android 14, with root
-IMAGE_ANDROID_13="system-images;android-33;google_apis;x86_64"   # Android 13, with root
-IMAGE_ANDROID_12="system-images;android-31;google_apis;x86_64"   # Android 12, with root
-IMAGE_ANDROID_11="system-images;android-30;google_apis;x86_64"   # Android 11, with root
 pick_image() {
   local want=""
   if [ -f "$HOME/.emuly-image" ]; then want=$(head -1 "$HOME/.emuly-image"); fi
   if [ -z "$want" ] && [ -f "$HOME/emuly/device.env" ]; then want=$(sed -n 's/^EMULY_IMAGE=//p' "$HOME/emuly/device.env" | tail -1 | tr -d "'\""); fi
-  case "$want" in "$IMAGE_STANDARD"|"$IMAGE_PLAYSTORE"|"$IMAGE_ANDROID_15"|"$IMAGE_ANDROID_14"|"$IMAGE_ANDROID_13"|"$IMAGE_ANDROID_12"|"$IMAGE_ANDROID_11") echo "$want" ;; *) echo "$IMAGE_STANDARD" ;; esac
+  if valid_phone_image "$want"; then echo "$want"; else echo "$IMAGE_STANDARD"; fi
 }
 IMAGE="$(pick_image)"
 IMAGE_DIR="$(printf '%s' "$IMAGE" | tr ';' '/')"
@@ -140,7 +134,7 @@ else
   echo "AVD: $AVD_NAME exists, left untouched (state preserved)"
 fi
 # The Play Store app shows only when config.ini says so. avdmanager may leave it out.
-if [ "$IMAGE" = "$IMAGE_PLAYSTORE" ] && [ -f "$HOME/.android/avd/${AVD_NAME}.avd/config.ini" ]; then
+if [[ "$IMAGE" == *";google_apis_playstore;"* ]] && [ -f "$HOME/.android/avd/${AVD_NAME}.avd/config.ini" ]; then
   set_cfg "$HOME/.android/avd/${AVD_NAME}.avd/config.ini" PlayStore.enabled true
 fi
 ph_end succeeded none "$disposition"
