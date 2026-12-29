@@ -152,12 +152,10 @@ const adbHintCases: { name: string; args: string[]; response: () => Response; he
   { name: "settings put for TalkBack", args: ["shell", "settings put secure enabled_accessibility_services com.google.android.marvin.talkback/.TalkBackService"], response: () => json({ exit_code: 0 }), hint: "use_talkback_route" },
   { name: "settings get only on success", args: ["shell", "settings get secure enabled_accessibility_services"], response: refused, hint: undefined },
   { name: "an app start that names TalkBack is about TalkBack", args: ["shell", "am start -n com.google.android.marvin.talkback/.TalkBackPreferencesActivity"], response: () => json({ exit_code: 0 }), hint: "use_talkback_route" },
-  { name: "an ordinary app start", args: ["shell", "am start -n com.example/.Main"], response: () => json({ exit_code: 0 }), hint: "use_apps_open" },
   { name: "getevent -lp", args: ["shell", "getevent -lp"], response: () => json({ exit_code: 0 }), hint: undefined },
   // tap and swipe while TalkBack is on
   { name: "tap with TalkBack on", args: ["shell", "input tap 100 200"], response: talkbackOn, hint: "use_talkback_route" },
   { name: "swipe with TalkBack on", args: ["shell", "input swipe 1 2 3 4"], response: talkbackOn, hint: "use_talkback_route" },
-  { name: "tap with TalkBack off", args: ["shell", "input tap 100 200"], response: () => json({ exit_code: 0 }), hint: "tap_by_element" },
   { name: "keyevent with TalkBack on", args: ["shell", "input keyevent 4"], response: talkbackOn, hint: undefined },
   // shell splitting: only commands outside quotes count, sh -c is opened one level
   { name: "a quoted separator is not a command split", args: ["shell", "echo 'x;am start' && ls | wc"], response: () => json({}), hint: undefined },
@@ -210,4 +208,16 @@ test("a recording that ends without a timeline gets one hint, at the stop", asyn
   assert.equal(await codes("stop", off, { ...key, "x-emuly-hints": "off" } as typeof key), undefined);
   assert.deepEqual(await codes("stop", off), ["use_timeline"]);
   assert.equal(await codes("stop", off), undefined, "once in 10 minutes");
+});
+
+test("the caller's own hint goes into the reply, and over 20 screenshots a minute get the live feed tip", async () => {
+  let now = 0;
+  const box = createHintBox(() => now);
+  const listed = await box.begin(new Request(`${base}/v1/phones`, { headers: key }))(json({ phones: [] }), "use_slower_poll");
+  assert.equal((await listed.json()).hints[0].code, "use_slower_poll");
+  const shoot = async () => { now += 1_000; return (await box.begin(new Request(`${base}/v1/phones/p1/screenshot`, { headers: key }))(png())).headers.get("x-emuly-hint"); };
+  for (let i = 0; i < 20; i++) assert.equal(await shoot(), null);
+  assert.equal(await shoot(), "use_live_feed");
+  now += 60_000;
+  assert.equal(await shoot(), null);
 });

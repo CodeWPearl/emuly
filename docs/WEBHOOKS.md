@@ -7,7 +7,7 @@ The API and settings screen share validation and ownership checks. See
 
 ## Delivery contract
 
-All domain events pass through `emitEvent` in `lib/events.ts`. Each event receives
+All domain events pass through `emitEvent` in `lib/data/events.ts`. Each event receives
 one stable `evt_` ID. SQLite atomically fans it out to enabled endpoints subscribed
 to that event. A test event targets only the chosen endpoint. A resend creates
 a new delivery ID but preserves the event ID and exact JSON body.
@@ -34,13 +34,12 @@ only when `EMULY_BASE_URL` itself has the hostname `localhost`.
 
 ## Existing lifecycle limits
 
-The current phone control plane does not connect the emulator runner or adb.
-GitHub `Available` therefore remains `booting`; it must not emit `phone.ready`.
-That event is supported by subscriptions and delivery, and the state transition
-emitter includes it for the eventual confirmed `running` transition.
+GitHub `Available` alone keeps the phone in `booting`; `phone.ready` is emitted
+only after runner setup confirms the phone is running (`lib/phone/phone-mutations.ts`).
 
-The current delete UI remains unavailable. Reconciliation emits `phone.deleted`
-when GitHub reports deletion; M4 does not add destructive phone controls.
+Phone deletion is available in the UI and API (`lib/phone/delete-phone.ts`).
+`phone.deleted` is emitted both on direct deletion and when reconciliation sees
+deletion on GitHub.
 GitHub does not distinguish an external manual stop from idle timeout in the
 fields currently read. Those stops use `reason: "github"`. Stops requested through
 Emuly preserve `user`, `hours_budget`, or `retention` until shutdown confirms.

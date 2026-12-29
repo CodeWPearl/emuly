@@ -14,7 +14,7 @@ The REST usage API and automatic stop continue to use the local estimate.
 
 Migration 5 preserves existing saved allowances as overrides.
 New settings saves create an override only when an allowance is explicitly submitted.
-Restoring automatic allowance clears the override. An unknown plan uses the Free allowance and is labeled unverified.
+Choosing Free or Pro in settings or onboarding clears the custom override. An unknown plan falls back to the Free allowance and displays as GitHub Free.
 The last known plan remains available during an outage.
 
 **Current state (2026-11-26):** login asks for `codespace` only. The old `/auth/start?billing=1` path that added `user` is removed.
@@ -23,9 +23,6 @@ Codespaces used outside Emuly are not counted. An `InfoTip` on the strip says th
 The `user` scope was not added to the UI because it gives full profile read/write access
 and its access to the billing endpoint is not confirmed. A GitHub App has a read-only "Plan" permission instead.
 
-Billing connection adds optional `user` to the existing OAuth `codespace` scope.
-Login requires only `codespace`. Declining the billing request preserves the existing session.
-Reconnecting billing cannot switch the signed-in account.
 No tokens are included in URLs, reports, cache keys, or browser props.
 
 ## Documentation checked on 2026-11-07

@@ -2,7 +2,7 @@ import { uiAdvice, uiRead, uiTimings, waitUi, type UiRead } from "./ui-read.ts";
 import { parsePhoneError } from "./phone-response.ts";
 import "server-only";
 import { bootNoteView } from "./boot-finish.ts";
-import { visibleStorageState } from "./storage-state.ts";
+import { storageState } from "./storage-state.ts";
 import { NO_STORE, InputError, bad, errorResponse, inputReply, json, withField } from "../http.ts";
 import { cleanHash } from "./clean-hash.ts";
 import { INLINE_MAX, TALKBACK_ACTIONS, TALKBACK_RATE, talkbackRatePercent } from "../../phone/runner/contracts.mjs";
@@ -262,8 +262,8 @@ export function createPhoneAgentApi({ user, phones, phone, service, adb, uploadT
   agentDevice: (userId: number, id: string, codespaceName?: string) => Promise<unknown>;
   /** Screen recording on the runner. Optional so tests and older wiring need not supply it. */
   recording?: (userId: number, id: string, action: RecordingAction, body?: Record<string, unknown>, codespaceName?: string) => Promise<Response>;
-  /** A PNG screenshot from the runner. scale (0.1 to 1) makes it smaller. Optional like recording. */
-  screenshot?: (userId: number, id: string, scale?: number, codespaceName?: string) => Promise<Response>;
+  /** A PNG screenshot from the runner, or a lossless WebP. scale (0.1 to 1) makes it smaller. Optional like recording. */
+  screenshot?: (userId: number, id: string, scale?: number, codespaceName?: string, format?: "webp") => Promise<Response>;
   /** The UI tree as JSON from the runner (phone/runner/ui-tree.mjs). all: every node. Optional like recording. */
   ui?: (userId: number, id: string, all: boolean, codespaceName?: string, read?: UiRead) => Promise<Response>;
   /** One TalkBack step on the runner (phone/runner/talkback.mjs). Optional like recording. */
@@ -293,11 +293,11 @@ export function createPhoneAgentApi({ user, phones, phone, service, adb, uploadT
     ...writableSystemView(stored),
     // Only after a boot where Android restarted for an empty home screen (phone/scripts/boot.sh explains the race).
     ...bootNoteView(stored.boot_note),
-    // Only when EMULY_STORAGE_NOTICE=on and fresh values show low disk (docs/phone-image-versioning.md).
+    // Only when fresh values show low disk (docs/phone-image-versioning.md).
     ...storageView(stored),
   });
   const storageView = (stored: PhoneView) => {
-    const state = stored.state === "running" ? visibleStorageState(stored, Date.now()) : { kind: "none" as const };
+    const state = stored.state === "running" ? storageState(stored, Date.now()) : { kind: "none" as const };
     return state.kind === "none" ? {} : { storage: { state: state.kind, free_gb: state.freeGb, total_gb: state.totalGb } };
   };
   const record = async (identity: Identity, id: string, args: string[], exitCode: number, note: string | null) => {
@@ -523,14 +523,21 @@ export function createPhoneAgentApi({ user, phones, phone, service, adb, uploadT
     /**
      * GET screenshot: the phone screen as a PNG. ?scale=0.5 gives half the width and height,
      * so about a quarter of the image tokens. Use full size for an image the user will see.
+     * ?format=webp gives the same pixels as a lossless WebP, about half the bytes. PNG is the default,
+     * because agents save the file as .png.
      */
     async screenshot(request: Request, id: string) {
       const identity = await user();
       if (!identity) return json({ error: "unauthorized" }, 401);
       if (crossOrigin(request, identity.authKind)) return json({ error: "forbidden", message: "This request is not allowed from this origin." }, 403);
       if (!screenshot) return json({ error: "not_available", message: "Screenshots are not available on this server." }, 503);
-      const raw = new URL(request.url).searchParams.get("scale");
+      const params = new URL(request.url).searchParams;
+      const raw = params.get("scale");
       const scale = raw === null || raw === "" ? undefined : Number(raw);
+      const format = params.get("format") || "png";
+      if (format !== "png" && format !== "webp") {
+        return json({ error: "invalid_input", message: "format must be png or webp.", field: "format", allowed: ["png", "webp"] }, 400);
+      }
       if (scale !== undefined && (!Number.isFinite(scale) || scale < 0.1 || scale > 1)) {
         return json({ error: "invalid_input", message: "scale must be a number from 0.1 to 1.", field: "scale", allowed: { min: 0.1, max: 1 } }, 400);
       }
@@ -540,12 +547,14 @@ export function createPhoneAgentApi({ user, phones, phone, service, adb, uploadT
         if (stored.state !== "running" || stored.android_state !== "ready") {
           return notReady(id, stored);
         }
-        const response = await screenshot(identity.id, id, scale, stored.codespace_name);
+        const response = await screenshot(identity.id, id, scale, stored.codespace_name, format === "webp" ? format : undefined);
         const bytes = await response.arrayBuffer();
-        if (!response.headers.get("content-type")?.startsWith("image/png")) throw new Error("Invalid screenshot");
-        await act(identity, id, "Took a screenshot", `GET screenshot${scale === undefined ? "" : `?scale=${scale}`}`, request);
-        // An older runner ignores scale and sends the full PNG: the header says which one came.
-        return new Response(bytes, { headers: { "Content-Type": "image/png", "Cache-Control": NO_STORE,
+        const type = response.headers.get("content-type")?.split(";")[0];
+        if (type !== "image/png" && !(type === "image/webp" && format === "webp")) throw new Error("Invalid screenshot");
+        const query = [...(scale === undefined ? [] : [`scale=${scale}`]), ...(format === "webp" ? ["format=webp"] : [])].join("&");
+        await act(identity, id, "Took a screenshot", `GET screenshot${query && `?${query}`}`, request);
+        // An older runner ignores scale and format and sends the full PNG: the headers say which one came.
+        return new Response(bytes, { headers: { "Content-Type": type, "Cache-Control": NO_STORE,
           "X-Content-Type-Options": "nosniff", "X-Screenshot-Scale": response.headers.get("x-screenshot-scale") ?? "1" } });
       } catch (error) { return fail(identity, error, "The screenshot failed. Retry."); }
     },
@@ -727,6 +736,8 @@ export function createPhoneAgentApi({ user, phones, phone, service, adb, uploadT
             ...(runnerSaid ? {} : checkScreenFirst(id, key !== undefined)) }, status === 415 ? 400 : status);
         }
         if (binary && download && response.body) {
+          // TODO: Let agents download large files straight from the phone. Each byte here is Vercel Fast Origin Transfer.
+          // Plan: docs/direct-download-plan.md. Start with its steps 0 and 1 (test the port proxy, store the size of each pull).
           // Stream the file through. Buffering it here would hit the Vercel response limit again.
           await record(identity, id, args, 0, note);
           const headers: Record<string, string> = { "Content-Type": response.headers.get("content-type") ?? "application/octet-stream",
