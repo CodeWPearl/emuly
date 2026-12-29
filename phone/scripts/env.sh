@@ -68,6 +68,14 @@ image_space_mb() {
   case "$1" in *";android-33;"*) echo 11264 ;; *) echo 7168 ;; esac
 }
 
+# Android 13's standard system.img is 8.2 GB, and 5 GB of it is empty blocks. This gives them back to the disk; the
+# file reads the same. Without it, a codespace where GitHub kept an old Docker image had no room for the first boot.
+release_empty_blocks() {
+  local before; before=$(free_disk_mb)
+  fallocate --dig-holes "$1" 2>/dev/null || { echo "disk: the empty blocks of $(basename "$1") stay on the disk"; return 0; }
+  echo "disk: $before MB free, $(free_disk_mb) MB after the empty blocks of $(basename "$1") were released"
+}
+
 # What the server tells the user: "wait", "low" or nothing. Never makes ~/emuly: prebuild.sh reads its absence.
 disk_state() {
   [ -d "$HOME/emuly" ] || return 0

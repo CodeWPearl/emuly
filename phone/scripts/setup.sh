@@ -124,6 +124,7 @@ else
   done
   rm -rf "$SDK_DIR/.temp"
   [ "$installed" = 1 ] || { echo "FATAL: the Android SDK install failed"; exit 1; }
+  release_empty_blocks "$SDK_DIR/$IMAGE_DIR/system.img"
   disk_state ""
   printf '%s' "$SDK_WANT" > "$SDK_STAMP"
   ph_end succeeded none installed

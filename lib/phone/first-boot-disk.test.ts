@@ -77,3 +77,9 @@ test("the image install asks for more room for Android 13", t => {
   const { output } = run(t, `image_space_mb "system-images;android-33;google_apis;x86_64"; image_space_mb "system-images;android-31;google_apis;x86_64"`, [1]);
   assert.match(output, /^11264\n7168\n/);
 });
+
+test("the empty blocks of an image go back to the disk, and a disk that cannot do that does not stop setup", t => {
+  const ok = run(t, `fallocate() { tick=1; }; release_empty_blocks /sdk/system.img`, [7583, 12782]);
+  assert.match(ok.output, /disk: 7583 MB free, 12782 MB after the empty blocks of system.img were released[^]*status=0/);
+  assert.match(run(t, `fallocate() { return 1; }; release_empty_blocks /sdk/system.img`, [7583]).output, /stay on the disk\nstatus=0/);
+});

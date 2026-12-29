@@ -27,9 +27,12 @@ The emulator makes a data partition only when 1.2 times its size is free. It cou
 
 The Android 13 standard image is 8.2 GB. Its install used 9.9 GB at the peak, because the zip and the unpacked files are on the disk together. The Android 12 image is 4.3 GB. After the cleanup and the install, three Android 13 codespaces had 18.7, 16.8 and 15.0 GB free, because GitHub leaves a different amount of Docker layers on each one. So 14 GB does not always fit there.
 
+On a fourth one GitHub's cleanup kept its old `universal:6` image, and only 7,583 MB was free after the install: too little for a first boot. But 5.2 GB of the 8.2 GB `system.img` is empty blocks. `fallocate --dig-holes` gave them back in 14 seconds with the same SHA-256, and the phone started with 10 GB.
+
 ## What the scripts do
 
 - `phone/scripts/env.sh` has the limits and `wait_for_disk`. Every wait ends 5 minutes after the creation, because no more space comes later.
 - `setup.sh` waits for room for the image, then for the data partition. 14 GB is the goal, and room for 12 GB ends the wait. The phone gets the largest size that fits. If 6 GB does not fit, setup fails and the phone says that the disk is full.
+- After the install, `setup.sh` releases the empty blocks of `system.img`.
 - `prebuild.sh` never waits. It leaves the install or the first boot to the server's setup.
 - A phone that has its Android data never waits, and its data disk is never made again or resized.
