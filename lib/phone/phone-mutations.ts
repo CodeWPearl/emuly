@@ -15,7 +15,7 @@ import { GitHubError, type Codespace, type createGitHubClient } from "../github/
 import { assertMutationRate } from "../data/rate-limit.ts";
 import { emitEvent, type EventEmitter } from "../data/events.ts";
 import type { Client } from "@libsql/client";
-import { ACTIVE_GITHUB_STATES, decidePhoneTransition, decideRunChanges, nextState, phoneState, START_PENDING_DETAIL, STOP_GRACE_MS } from "./phone-lifecycle.ts";
+import { ACTIVE_GITHUB_STATES, decidePhoneTransition, decideRunChanges, DISK_WAIT_DETAIL, nextState, phoneState, SETUP_DETAIL, START_PENDING_DETAIL, STOP_GRACE_MS } from "./phone-lifecycle.ts";
 import { candidatePhoneName, PHONE_ID } from "../shared/phone-name.ts";
 import { createDiagnostics, measure, newDiagnosticId } from "../diagnostics/diagnostics.ts";
 import { createStateCounts, stateErrorOf, type StateReason } from "../diagnostics/state-usage.ts";
@@ -115,6 +115,7 @@ export function createPhoneService({ database, github, clock = Date.now, maxPhon
   const SHUTDOWN_WAIT_MS = 120_000;
   const SHUTDOWN_POLL_MS = 3_000;
   const SETUP_FAILURE_DETAIL = "Phone setup failed. Emuly tries again in about 10 minutes.";
+  const SETUP_DISK_DETAIL = "The codespace disk is too full to set up Android. Emuly tries again in about 10 minutes.";
   /** A setup that still fails this long after the start gives up and stops the codespace, so it uses no more hours. */
   const SETUP_GIVE_UP_MS = 60 * 60_000;
   const SETUP_GAVE_UP_DETAIL = "Phone setup failed for 1 hour. Emuly stopped the codespace. Start the phone to try again.";
@@ -265,19 +266,21 @@ export function createPhoneService({ database, github, clock = Date.now, maxPhon
             operation_id = excluded.operation_id, attempt_id = excluded.attempt_id, failed = 0`, args: [id, next, clock() + SETUP_CHECK_MS, operationId ?? null, attemptId] });
         // No attempt row: this is the first check of this setup, so show that it started.
         if (!saved || saved.failed) {
-          await queries.execute({ sql: "UPDATE phones SET state_detail = ? WHERE user_id = ? AND id = ?", args: ["Installing Android and starting the runner. The first setup takes several minutes.", userId, id] });
+          await queries.execute({ sql: "UPDATE phones SET state_detail = ? WHERE user_id = ? AND id = ?", args: [SETUP_DETAIL, userId, id] });
           await event(userId, id, "step", "Phone setup started", queries);
         }
         return next;
       });
       if (attempt === undefined) return false;
       let status: "ready" | "working" | "failed";
+      let disk: SetupResult["disk"];
       try {
         status = await diagnostics.scope(operationId, () => measure("setup_check", async () => {
           // A runner that autostart.sh started answers without SSH; skip the SSH connect.
           if (await setup.quickCheck?.(userId, codespaceName, wake ? WAKE_CHECK_MS : 0)) return "ready";
           const result = await setup(userId, codespaceName, preset, playStore, version);
           const state = typeof result === "string" ? result : result.state;
+          if (typeof result !== "string") disk = result.disk;
           if (state === "failed") throw new Error("Phone setup failed.");
           return state;
         }, { attempt }));
@@ -288,7 +291,7 @@ export function createPhoneService({ database, github, clock = Date.now, maxPhon
       }
       // Recheck the attempt and phone inside the transaction after the remote call.
       const committed = await transaction(database, async queries => {
-        const current = (await queries.execute({ sql: `SELECT p.machine, p.last_started_at FROM phone_setup_attempts a JOIN phones p ON p.id = a.phone_id
+        const current = (await queries.execute({ sql: `SELECT p.machine, p.last_started_at, p.state_detail FROM phone_setup_attempts a JOIN phones p ON p.id = a.phone_id
           WHERE a.phone_id = ? AND a.attempt_id = ? AND p.state = 'booting' AND p.user_id = ? AND p.codespace_name = ?`, args: [id, attemptId, userId, codespaceName] })).rows[0];
         if (!current) return false;
         if (status !== "ready") {
@@ -304,8 +307,10 @@ export function createPhoneService({ database, github, clock = Date.now, maxPhon
             return "gave_up";
           }
           if (status === "failed") {
-            await queries.execute({ sql: "UPDATE phones SET state_detail = ? WHERE user_id = ? AND id = ?", args: [SETUP_FAILURE_DETAIL, userId, id] });
-            await event(userId, id, "error", "Phone setup failed.", queries);
+            await queries.execute({ sql: "UPDATE phones SET state_detail = ? WHERE user_id = ? AND id = ?", args: [disk === "low" ? SETUP_DISK_DETAIL : SETUP_FAILURE_DETAIL, userId, id] });
+            await event(userId, id, "error", disk === "low" ? "Phone setup failed: the codespace disk is too full." : "Phone setup failed.", queries);
+          } else if ((disk === "wait") !== (current.state_detail === DISK_WAIT_DETAIL)) {
+            await queries.execute({ sql: "UPDATE phones SET state_detail = ? WHERE user_id = ? AND id = ?", args: [disk === "wait" ? DISK_WAIT_DETAIL : SETUP_DETAIL, userId, id] });
           }
         } else {
           await queries.execute({ sql: "DELETE FROM phone_setup_attempts WHERE phone_id = ? AND attempt_id = ?", args: [id, attemptId] });

@@ -41,7 +41,9 @@ const QUICK_CHECK_PAUSE_MS = 1_000;
 
 export class PhoneSetupError extends Error {}
 export type SetupStatus = "ready" | "working";
-export type SetupResult = { state: SetupStatus | "failed"; cursor: number; progress: Step[]; freshness: "observed" | "unavailable" };
+export type SetupResult = { state: SetupStatus | "failed"; cursor: number; progress: Step[]; freshness: "observed" | "unavailable";
+  /** "wait": setup waits for GitHub to free disk space. "low": setup failed because the disk stayed full (phone/scripts/env.sh). */
+  disk?: "wait" | "low" };
 
 /** Runs in the codespace in the background, so no connection stays open while Android installs. */
 const RUN = `#!/usr/bin/env bash
@@ -119,28 +121,29 @@ emuly_reason() {
   h=$(curl -fsS -m 3 http://127.0.0.1:${PORTS.RUNNER}/health 2>/dev/null | grep -oE '"(version|scripts)":("[^"]*"|[0-9]+)' | tr '\\n' ' ')
   echo "EMULY_REASON $1 health=[$h] want_version=${RUNNER_VERSION} want_scripts=${hash} runners=$(pgrep -fc 'runner/runner.mjs')"
 }
-if [ -f .failed ]; then rm -f .failed .pid; echo EMULY_FAILED; exit 1; fi
+emuly_disk() { [ ! -f .disk-state ] || echo "EMULY_DISK=$(cat .disk-state)"; }
+if [ -f .failed ]; then rm -f .failed .pid; emuly_disk; echo EMULY_FAILED; exit 1; fi
 # Wait up to 75 s, below the 90 s tunnel timeout, so this call can report readiness.
 emuly_wait() {
   [ -f .pid ] && kill -0 "$(cat .pid)" 2>/dev/null || return 0
   for i in $(seq 1 75); do
-    if [ -f .failed ]; then rm -f .failed .pid; echo EMULY_FAILED; exit 1; fi
+    if [ -f .failed ]; then rm -f .failed .pid; emuly_disk; echo EMULY_FAILED; exit 1; fi
     if emuly_current; then echo EMULY_READY; exit 0; fi
     if ! kill -0 "$(cat .pid)" 2>/dev/null; then
       # Setup ended. Check once more: a runner that came up at the end is ready.
       if emuly_current; then echo EMULY_READY; exit 0; fi
       # After this server's own launch, an ended setup with no current runner is a failure, not "working".
       # Remove .failed too: run.sh may write it just after the check above, and the next call must not report it again.
-      if [ "$1" = final ]; then emuly_reason ended; rm -f .pid .failed; echo EMULY_FAILED; exit 1; fi
+      if [ "$1" = final ]; then emuly_reason ended; rm -f .pid .failed; emuly_disk; echo EMULY_FAILED; exit 1; fi
       return 0
     fi
     sleep 1
   done
-  emuly_reason waiting; echo EMULY_WORKING; exit 0
+  emuly_reason waiting; emuly_disk; echo EMULY_WORKING; exit 0
 }
 emuly_wait
 # Not finished until run.sh ends: a stop in the middle must not let the next autostart trust these files.
-rm -f .setup-done
+rm -f .setup-done .disk-state
 ${writes[0]}
 export EMULY_DIAGNOSTICS=${diagnosticOperation() ? "1" : "0"}
 export PH_OPERATION_ID=${diagnosticOperation() ?? "disabled"}
@@ -166,7 +169,7 @@ export function createPhoneSetup({ token, exec = codespaceExec, openPort = openC
   exec?: typeof codespaceExec;
   openPort?: typeof openCodespacePort;
 }) {
-  async function ingest(output: string): Promise<Omit<SetupResult, "state">> {
+  async function ingest(output: string): Promise<Omit<SetupResult, "state" | "disk">> {
     const progress = output.split("\n").find(line => line.startsWith("EMULY_PROGRESS="));
     if (progress) {
       try {
@@ -265,8 +268,9 @@ export function createPhoneSetup({ token, exec = codespaceExec, openPort = openC
     // Why setup is not ready yet (version and hash only), so a stuck setup names its cause in the logs.
     const reason = output.split("\n").find(line => line.startsWith("EMULY_REASON "));
     if (reason && !output.includes("EMULY_READY")) console.warn(`[setup] ${codespaceName} ${reason.slice(13, 240).replace(/[^\w .:=\[\]"-]/g, "_")}`);
+    const disk = /^EMULY_DISK=(wait|low)$/m.exec(output)?.[1] as "wait" | "low" | undefined;
     if (result.code === 0 && output.includes("EMULY_READY")) return { state: "ready", ...progress };
-    if (result.code === 0 && output.includes("EMULY_WORKING")) return { state: "working", ...progress };
-    return { state: "failed", ...progress };
+    if (result.code === 0 && output.includes("EMULY_WORKING")) return { state: "working", ...progress, ...(disk ? { disk } : {}) };
+    return { state: "failed", ...progress, ...(disk ? { disk } : {}) };
   }, { collect, quickCheck, readHealth });
 }

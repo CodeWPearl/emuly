@@ -980,6 +980,26 @@ test("the start watch stops when the phone is no longer booting", async () => {
   } finally { await f.close(); }
 });
 
+test("setup names a disk wait and a full disk, and clears the wait text when the install goes on", async () => {
+  const f = fixture(async () => Response.json({ codespaces: [space("generated-phone-dddd", "Available")] }));
+  const step = { cursor: 0, progress: [], freshness: "unavailable" as const };
+  const results = [{ ...step, state: "working" as const, disk: "wait" as const }, { ...step, state: "working" as const },
+    { ...step, state: "failed" as const, disk: "low" as const }];
+  const seen: (string | null)[] = [];
+  const detail = () => (f.database.prepare("SELECT state_detail FROM phones WHERE id = 'phone-dddd'").get() as { state_detail: string | null }).state_detail;
+  const service = createPhoneService({ sleep: background, database: f.asyncDatabase, github: f.github, encrypt: (plain, context) => seal(plain, key, context),
+    setup: async () => { seen.push(detail()); return results[seen.length - 1]; } });
+  try {
+    f.add("phone-dddd");
+    await service.sync(1);
+    for (let i = 0; i < 200 && !/too full/.test(detail() ?? ""); i++) await flush();
+    assert.equal(seen.length, 3);
+    assert.match(seen[1] ?? "", /Waiting for GitHub to free disk space/);
+    assert.match(seen[2] ?? "", /Installing Android/);
+    assert.match(detail() ?? "", /disk is too full.*10 minutes/);
+  } finally { await f.close(); }
+});
+
 test("a working setup check re-checks at once and boots without another sync", async () => {
   const f = fixture(async () => Response.json({ codespaces: [space("generated-phone-aaaa", "Available")] }));
   let checks = 0, boots = 0;

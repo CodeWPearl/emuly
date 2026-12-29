@@ -61,6 +61,9 @@ export const STOP_GRACE_MS = 180_000;
 export const START_GRACE_MS = 120_000;
 /** Set by an Emuly start; only such a start may keep "booting" while GitHub still says Shutdown. */
 export const START_PENDING_DETAIL = "GitHub is starting the codespace.";
+export const SETUP_DETAIL = "Installing Android and starting the runner. The first setup takes several minutes.";
+/** Setup waits while GitHub removes its old images from a new codespace's disk (phone/scripts/env.sh). */
+export const DISK_WAIT_DETAIL = "Waiting for GitHub to free disk space on the new codespace. This takes about 2 minutes.";
 
 /** Decide persisted phone state from a provider observation at the supplied time.
  * The service retains responsibility for guards, writes, diagnostics and remote work.
@@ -87,7 +90,7 @@ export function decidePhoneTransition({ previous, codespace, androidState, setup
   const retention = state === "stopped" ? retentionExpiry({ ...previous, last_stopped_at: lastStopped,
     retention_at: codespace.retention_expires_at ?? (previous.state === "stopped" ? previous.retention_at : null) }) : null;
   const detail = startPending ? START_PENDING_DETAIL : state === "running" ? null : codespace.state === "Available"
-    ? (setupFailure ?? (setupAvailable ? "Installing Android and starting the runner. The first setup takes several minutes."
+    ? (setupFailure ?? (setupAvailable ? (previous.state_detail === DISK_WAIT_DETAIL ? DISK_WAIT_DETAIL : SETUP_DETAIL)
       : "Codespace available. Phone setup is not connected yet."))
     : codespace.state === "Unavailable" ? "GitHub reports the codespace as Unavailable. This is usually short. If it stays for 5 minutes, choose Stop, then Start."
     : state === "error" ? `GitHub reports ${codespace.state}. Check the codespace on GitHub.` : null;

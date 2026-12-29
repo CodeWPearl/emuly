@@ -28,7 +28,7 @@ if [ ! -e /dev/kvm ]; then note "kvm missing; first boot skipped"; exit 0; fi
 if [ -d "$HOME/emuly" ]; then note "server already connected; first boot skipped"; exit 0; fi
 note "kvm present"
 start=$(date +%s)
-if bash "$dir/boot.sh" cold; then
+if EMULY_PREBUILD=1 bash "$dir/boot.sh" cold; then
   note "first boot ok in $(( $(date +%s) - start )) s"
   # Android keeps compiling app code for a short time after boot completes. Give it a minute.
   sleep 60
