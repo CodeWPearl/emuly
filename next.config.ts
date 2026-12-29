@@ -54,6 +54,8 @@ const nextConfig: NextConfig = {
   // :target-current marks the current section in the guide contents list. It is valid CSS and the build
   // keeps it, but Turbopack's parser does not know it yet. Remove this when the warning is gone upstream.
   turbopack: { ignoreIssue: [{ path: "**/components/marketing/article-page.module.css", description: /'target-current' is not recognized/ }] },
+  // A new git worktree starts with the build cache of the last used checkout, not a cold one.
+  experimental: { turbopackSeedCacheFromWorktree: true },
   // OAuth callback URLs contain one-time codes. Never write request URLs to dev logs.
   logging: { incomingRequests: false },  cacheComponents: true,
   partialPrefetching: true,
