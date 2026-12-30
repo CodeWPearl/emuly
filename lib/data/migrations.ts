@@ -695,4 +695,6 @@ export const MIGRATIONS = [
   // the dashboard trigger watches.
   `ALTER TABLE phones ADD COLUMN boot_started_at TEXT;
   ALTER TABLE phones ADD COLUMN boot_started_for TEXT;`,
+  // The user closed the note about the screen delay on the phone page (lib/shared/speed-note.ts).
+  `ALTER TABLE display_settings ADD COLUMN speed_note_closed INTEGER NOT NULL DEFAULT 0;`,
 ];

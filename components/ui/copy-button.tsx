@@ -27,7 +27,7 @@ export async function copyPending(text: Promise<string>) {
   return true;
 }
 
-export function CopyButton({ text, label = "Copy", toast = "Copied to the clipboard", description, className, prepareSetupPrompt = false }: {
+export function CopyButton({ text, label = "Copy", toast = "Copied to the clipboard", description, className, prepareSetupPrompt = false, setupTask = "" }: {
   text: string;
   /** Toast text after a plain copy. */
   toast?: string;
@@ -35,6 +35,8 @@ export function CopyButton({ text, label = "Copy", toast = "Copied to the clipbo
   description?: string;
   className?: string;
   prepareSetupPrompt?: boolean;
+  /** Added after the fresh setup prompt, such as a task for one phone. */
+  setupTask?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const [pending, setPending] = useState(false);
@@ -49,7 +51,7 @@ export function CopyButton({ text, label = "Copy", toast = "Copied to the clipbo
   // The setup prompt carries a one-time setup code, so it asks the server for a fresh one on each click.
   async function copySetup() {
     setPending(true);
-    const fresh = freshPrompt();
+    const fresh = freshPrompt().then(f => ({ ...f, prompt: f.prompt + setupTask }));
     fresh.catch(() => {});
     try {
       let early = false;
@@ -57,7 +59,6 @@ export function CopyButton({ text, label = "Copy", toast = "Copied to the clipbo
       const { prompt, device } = await fresh;
       if (early) { notify(`${device ? DEVICE_COPY_TOAST : SETUP_COPY_TOAST}.`); done(); }
       else if (await copyText(prompt, notify, device ? DEVICE_COPY_TOAST : SETUP_COPY_TOAST)) done();
-     ;
     }
     catch (error) { notify(error instanceof Error ? error.message : "Could not make a setup code."); }
     finally { setPending(false); }
