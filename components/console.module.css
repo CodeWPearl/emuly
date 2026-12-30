@@ -610,9 +610,9 @@
 /* New phone dialog */
 .newPhoneSkeletonLabel, .newPhoneSkeletonRows, .newPhoneSkeletonButton { background: var(--line2); border-radius: 6px; }
 .newPhoneSkeletonLabel { width: 120px; height: 16px; }
-/* The three rows of new-phone-fields.module.css. */
-.newPhoneSkeletonRows { height: 166px; border-radius: 12px; }
-@media (max-width: 680px) { .newPhoneSkeletonRows { height: 184px; } }
+/* The four rows of new-phone-fields.module.css. */
+.newPhoneSkeletonRows { height: 221px; border-radius: 12px; }
+@media (max-width: 680px) { .newPhoneSkeletonRows { height: 245px; } }
 .newPhoneSkeletonButton { width: 120px; height: 40px; }
 .dialog { text-align: left; }
 .dialog .createForm { gap: 20px; }
