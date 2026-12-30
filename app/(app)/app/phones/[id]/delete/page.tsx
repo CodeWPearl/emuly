@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { requireUser } from "../../../../../../lib/auth/auth";
 import { asyncDb } from "../../../../../../lib/data/async-db";
-import { getPhoneDeleteRequestByToken, type PhoneDeleteRequest } from "../../../../../../lib/data/phone-deletions";
+import { getPhoneDeleteRequestByToken } from "../../../../../../lib/data/phone-deletions";
 import { runnerApps } from "../../../../../../lib/phone/phone-runner";
 import { findPhone, type Phone } from "../../../../../../lib/phone/phones";
-import { DeleteRequestView } from "@/components/phone/delete-request-view";
+import { DeleteState, State } from "@/components/phone/delete-state";
 import { KeyboardTools } from "@/components/shell/keyboard-tools";
 import { Topbar } from "@/components/shell/topbar";
 import { DeletePhoneArt } from "@/components/phone/delete-phone-art";
@@ -57,42 +57,4 @@ async function installedCount(userId: number, phone: Phone) {
     const apps = value && typeof value === "object" ? (value as Record<string, unknown>).apps : undefined;
     return Array.isArray(apps) ? apps.length : null;
   } catch { return null; }
-}
-
-function State({ eyebrow, title, message, state }: { eyebrow: string; title: string; message: string; state: string }) {
-  return <>
-    <p className={s.eyebrow} data-state={state}>{eyebrow}</p>
-    <h1 id="delete-title" className={s.title}>{title}</h1>
-    <p className={s.sub}>{message}</p>
-  </>;
-}
-
-function DeleteState({ request, token, phone, apps }: {
-  request: PhoneDeleteRequest | null; token?: string; phone?: Phone; apps: number | null;
-}) {
-  if (!request) {
-    return <State eyebrow="Deletion link" title="This link is not valid" state="expired"
-      message="Ask your agent for a new deletion link." />;
-  }
-  if (request.status === "done" || (request.status === "pending" && !phone)) {
-    return <State eyebrow="Deleted" title="Phone deleted" state="deleted"
-      message="The codespace and its data are gone. Your agent will see the result on its next check." />;
-  }
-  if (request.status === "denied") {
-    return <State eyebrow="Kept" title="Phone kept" state="kept"
-      message={`${phone?.name ?? "This phone"} was not deleted.`} />;
-  }
-  if (request.status === "expired") {
-    return <State eyebrow="Expired" title="This request expired" state="expired"
-      message="Deletion links last 10 minutes. Ask your agent for a new one." />;
-  }
-  if (request.status === "approved") {
-    return <State eyebrow="Deleting" title="Deletion in progress" state="deleted"
-      message="The phone is being removed. Refresh in a moment." />;
-  }
-  if (!phone || !token) {
-    return <State eyebrow="Deletion link" title="This link is not valid" state="expired"
-      message="Ask your agent for a new deletion link." />;
-  }
-  return <DeleteRequestView token={token} name={phone.name} state={phone.state} apps={apps} />;
 }
