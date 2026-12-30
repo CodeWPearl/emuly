@@ -8,7 +8,7 @@ import { pngConnection } from "@/components/phone/png-connection";
 import { MAX_TEXT, textToSend } from "@/components/phone/phone-text-input";
 import { screenPoint, phoneKeys } from "@/lib/phone/phone-video";
 import { copyText, useToast } from "@/components/ui/ui-provider";
-import { Button } from "@/components/ui/button";
+import { PhoneClipboard, type ClipboardView } from "@/components/phone/phone-clipboard";
 import { slowStartNote } from "@/lib/phone/slow-start";
 import s from "@/components/phone/phone-screen.module.css";
 import { NetworkNotice } from "@/components/phone/network-notice";
@@ -53,6 +53,8 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
   const notify = useToast();
   const [clipboardPending, setClipboardPending] = useState(false);
   const [clipboardEmpty, setClipboardEmpty] = useState(false);
+  const [clipboardOpen, setClipboardOpen] = useState(false);
+  const [clipboardStale, setClipboardStale] = useState("");
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [desktopOs, setDesktopOs] = useState<DesktopOs>("windows");
   const [origin, setOrigin] = useState("https://emuly.xyz");
@@ -327,18 +329,28 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
   }
   function readClipboard(copyKey: 0 | 1) {
     if (!video.active) return;
+    // One popover at a time beside the phone.
+    setDesktopOpen(false);
+    setSpot(false);
+    setClipboardOpen(true);
+    setClipboardStale(video.clipboard?.text ?? "");
     video.clearClipboard();
     setClipboardEmpty(false);
     setClipboardPending(true);
     if (!video.send({ type: "get-clipboard", copyKey })) { setClipboardPending(false); setClipboardEmpty(true); }
   }
   function closeClipboard() {
+    setClipboardOpen(false);
     video.clearClipboard();
     setClipboardPending(false);
     setClipboardEmpty(false);
   }
   const clipboardCapable = video.active && video.capabilities.includes("clipboard");
-  const phoneClipboard = video.clipboard;
+  const clipboardView: ClipboardView | null = !clipboardOpen
+    // Closed stays closed, also when the phone answers late.
+    ? null : video.clipboard ? { kind: "text", text: video.clipboard.text }
+      : clipboardPending ? { kind: "reading", stale: clipboardStale }
+        : clipboardEmpty ? { kind: "empty" } : null;
 
   // "Fast" badge on "Open on your computer": desktop only (phones cannot run scrcpy). Each phone shows it
   // on its first BADGE_VISITS page visits, so a new phone starts again; opening the panel ends it for that phone.
@@ -371,6 +383,7 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
     return () => clearTimeout(timer);
   }, [spot]);
   function spotlight() {
+    closeClipboard();
     setSpot(true);
     desktopButton.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }
@@ -466,25 +479,12 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
           disabled={!fresh || !clipboardCapable} onClick={() => readClipboard(0)}>
           <ControlIcon name="clipboard" /><span className={s.tooltip}>Copy from phone</span>
         </button>
-        {(phoneClipboard || clipboardPending || clipboardEmpty) && <div className={s.clipboardPanel} role="status">
-          <div className={s.clipboardHead}>
-            <span>Phone clipboard</span>
-            <button type="button" className={s.clipboardClose} aria-label="Close clipboard" onClick={closeClipboard}>×</button>
-          </div>
-          {phoneClipboard
-            ? <textarea readOnly value={phoneClipboard.text} aria-label="Text copied from the phone" onFocus={event => event.currentTarget.select()} />
-            : <p className={s.clipboardHint}>{clipboardPending ? "Reading the phone clipboard…" : "Nothing on the phone clipboard. Select text in an app, press Copy, then try again."}</p>}
-          <div className={s.clipboardActions}>
-            {phoneClipboard && <Button type="button" tiny variant="ghost"
-              onClick={() => { if (phoneClipboard) void copyText(phoneClipboard.text, notify, "Copied from the phone"); }}>Copy to computer</Button>}
-            <Button type="button" tiny variant="ghost" disabled={!video.active} onClick={() => readClipboard(1)}>Copy selected text</Button>
-          </div>
-        </div>}
+        {clipboardView && <PhoneClipboard view={clipboardView} canRead={video.active} onReadSelection={() => readClipboard(1)} onClose={closeClipboard} />}
       </div>
       {/* Placeholder: the scripts behind these commands are not built yet. */}
       <div className={s.clipboardAnchor}>
         <button ref={desktopButton} type="button" className={`${s.control} ${spot ? s.spot : ""} ${showBadge ? s.promoted : ""}`} aria-label="Open on your computer" aria-expanded={desktopOpen}
-          onClick={() => { badgeDone(); setSpot(false); setDesktopOpen(open => !open); }}>
+          onClick={() => { badgeDone(); setSpot(false); closeClipboard(); setDesktopOpen(open => !open); }}>
           <ControlIcon name="desktop" /><span className={s.tooltip}>Open on your computer</span>
           {showBadge && !spot && <span className={s.badge} aria-hidden="true">Fast</span>}
         </button>

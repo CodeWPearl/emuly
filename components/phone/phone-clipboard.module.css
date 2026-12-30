@@ -1,0 +1,52 @@
+/* A popover beside its button, on the side away from the phone. The top stays fixed, so a change of
+   height moves only the lower edge. */
+.panel { position: absolute; z-index: 20; top: -8px; left: calc(100% + 14px); box-sizing: border-box; width: min(300px, calc(100vw - 32px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 1px 2px var(--shadow), 0 14px 36px -8px rgba(8, 19, 34, .28); text-align: left; transform-origin: -8px 28px; animation: panelIn 200ms cubic-bezier(.2, .9, .25, 1); }
+.panel::before { content: ""; position: absolute; top: 22px; left: -6px; width: 10px; height: 10px; border: solid var(--line); border-width: 0 0 1px 1px; background: var(--panel); transform: rotate(45deg); }
+@keyframes panelIn { from { opacity: 0; transform: translateX(-6px) scale(.97); } }
+
+.head { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--text); font-size: 13px; font-weight: 600; }
+.count { color: var(--dim); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; animation: contentIn 240ms ease-out; }
+.tools { display: flex; gap: 2px; margin: 0 -4px 0 auto; }
+.tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--dim); cursor: pointer; transition: background 150ms, color 150ms; }
+.tool:disabled { cursor: default; }
+.spin { animation: spin 800ms linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+.tool:not(:disabled):hover { background: var(--panel2); color: var(--text); }
+
+.body { position: relative; display: grid; overflow: hidden; border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); transition: border-color 150ms; }
+.body:focus-within { border-color: var(--accent); }
+.body > * { animation: contentIn 240ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes contentIn { from { opacity: 0; filter: blur(3px); transform: translateY(4px); } }
+
+/* One band of light crosses the whole box, so all lines shimmer together. */
+.body[data-reading]::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--bg) 82%, transparent) 50%, transparent 75%); transform: translateX(-100%); animation: sweep 1.3s ease-in-out infinite; }
+@keyframes sweep { to { transform: translateX(100%); } }
+
+.lines { display: grid; align-content: center; gap: 11px; box-sizing: border-box; min-height: 82px; padding: 12px; }
+.lines i { height: 9px; border-radius: 5px; background: var(--line); }
+.lines i:nth-child(1) { width: 92%; }
+.lines i:nth-child(2) { width: 74%; }
+.lines i:nth-child(3) { width: 46%; }
+
+.text { display: block; box-sizing: border-box; width: 100%; min-height: 82px; max-height: 122px; padding: 10px 12px; border: 0; outline: 0; resize: none; scrollbar-width: none; background: transparent; color: var(--text); font: 13px/1.55 var(--mono); transition: opacity 200ms; }
+.text[data-long] { padding-bottom: 30px; mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent calc(100% - 4px)); }
+.body[data-reading] .text { opacity: .55; }
+
+.empty { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 82px; padding: 12px; color: var(--dim); }
+.empty svg { flex: none; }
+.empty p { margin: 0; font-size: 13px; line-height: 1.45; text-align: left; text-wrap: pretty; }
+.empty b { display: block; color: var(--text); font-weight: 600; }
+
+.main { display: grid; transition: opacity 200ms; }
+.main[inert] { opacity: .55; }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* No room beside the phone: the card floats above the "Slow video?" tag and the chat button. */
+@media (max-width: 680px) {
+  .panel { position: fixed; z-index: 50; top: auto; left: 0; right: 0; bottom: calc(144px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 156px - env(safe-area-inset-bottom)); margin-inline: auto; overflow-y: auto; transform-origin: 50% 100%; }
+  .panel::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .count, .body > *, .spin { animation: none; }
+  .body[data-reading]::after { display: none; }
+}
