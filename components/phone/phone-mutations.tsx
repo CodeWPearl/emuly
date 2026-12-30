@@ -21,7 +21,7 @@ export function PhoneMutation({ id, state, prominent }: { id: string; state: str
   return <form action={action} className={s.phoneMutation} data-phone-mutation={operation} data-phone-id={id}>
     <input type="hidden" name="operation" value={operation} />
     <input type="hidden" name="phoneId" value={id} />
-    <Button tiny={!prominent} variant={prominent && operation === "start" ? "default" : "ghost"} className={prominent && operation === "start" ? s.wakeBig : undefined} disabled={pending || state === "stopping" || state === "keeping"}>{prominent && operation === "start" && !pending && <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M8 1.75v5.5" /><path d="M4.4 3.9a5.25 5.25 0 1 0 7.2 0" /></svg>}{state === "keeping" ? "Keeping…" : pending ? "Sending…" : operation === "start" ? "Wake" : state === "stopping" ? "Stopping…" : "Stop"}</Button>
+    <Button tiny={!prominent} variant={prominent && operation === "start" ? "default" : "ghost"} className={prominent && operation === "start" ? s.wakeBig : undefined} disabled={pending || state === "stopping" || state === "keeping"} aria-busy={pending || undefined}>{prominent && operation === "start" && !pending && <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M8 1.75v5.5" /><path d="M4.4 3.9a5.25 5.25 0 1 0 7.2 0" /></svg>}{state === "keeping" ? "Keeping…" : pending ? "Sending…" : operation === "start" ? "Wake" : state === "stopping" ? "Stopping…" : "Stop"}</Button>
   </form>;
 }
 
@@ -30,7 +30,7 @@ export function KeepPhone({ id }: { id: string }) {
   return <form action={action} className={s.keepPhone}>
     <input type="hidden" name="operation" value="keep" />
     <input type="hidden" name="phoneId" value={id} />
-    <Button tiny variant="ghost" disabled={pending} aria-describedby={`keep-cost-${id}`}>{pending ? "Keeping…" : "Keep it"}</Button>
+    <Button tiny variant="ghost" disabled={pending} aria-busy={pending || undefined} aria-describedby={`keep-cost-${id}`}>{pending ? "Keeping…" : "Keep it"}</Button>
     <span id={`keep-cost-${id}`}>Uses about 3 minutes of your hours.</span>
   </form>;
 }
@@ -40,7 +40,7 @@ export function RetryBoot({ id }: { id: string }) {
   return <form action={action}>
     <input type="hidden" name="operation" value="retryBoot" />
     <input type="hidden" name="phoneId" value={id} />
-    <Button tiny disabled={pending}>{pending ? "Sending…" : "Retry boot"}</Button>
+    <Button tiny disabled={pending} aria-busy={pending || undefined}>{pending ? "Sending…" : "Retry boot"}</Button>
     {result.message && <p role="status">{result.message}</p>}
   </form>;
 }
@@ -101,7 +101,7 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
               Estimated from Emuly phones only. Other codespaces use the same hours. Stopped phones are kept for 30 days.
             </InfoTip>
           </p>
-          <Button disabled={pending}>{pending ? "Creating…" : running ? "Start another" : "Create phone"}</Button>
+          <Button disabled={pending} aria-busy={pending || undefined}>{pending ? "Creating…" : running ? "Start another" : "Create phone"}</Button>
         </div>
         {result.phoneId && dismissed !== result && <p role="status" className={s.createHint}>{result.message}</p>}
         {result.message && dismissed !== result && !result.phoneId && !(result.refused && running) && /hour|quota|billing|spending/i.test(result.message) && <p className={s.createHint}><a href="https://github.com/settings/billing/usage" target="_blank" rel="noreferrer">Check exact usage on GitHub</a>, then try again.</p>}
@@ -290,6 +290,6 @@ export function StopAll({ count, onSubmit }: { count: number; onSubmit?: () => v
   const [, action, pending] = usePhoneAction();
   if (!count) return null;
   return <form action={action} onSubmit={onSubmit}><input type="hidden" name="operation" value="stopAll" />
-    <Button variant="ghost" disabled={pending}>{pending ? "Stopping..." : "Stop all running"}</Button>
+    <Button variant="ghost" disabled={pending} aria-busy={pending || undefined}>{pending ? "Stopping..." : "Stop all running"}</Button>
   </form>;
 }

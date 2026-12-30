@@ -1,0 +1,21 @@
+/* A popover beside its button, on the side away from the phone. The top stays fixed, so a change of
+   height moves only the lower edge. */
+.panel { position: absolute; z-index: 20; top: -8px; left: calc(100% + 14px); box-sizing: border-box; width: min(300px, calc(100vw - 32px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 1px 2px var(--shadow), 0 14px 36px -8px rgba(8, 19, 34, .28); text-align: left; transform-origin: -8px 28px; animation: panelIn 200ms cubic-bezier(.2, .9, .25, 1); }
+.panel::before { content: ""; position: absolute; top: 22px; left: -6px; width: 10px; height: 10px; border: solid var(--line); border-width: 0 0 1px 1px; background: var(--panel); transform: rotate(45deg); }
+@keyframes panelIn { from { opacity: 0; transform: translateX(-6px) scale(.97); } }
+
+.head { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--text); font-size: 13px; font-weight: 600; }
+.tools { display: flex; gap: 2px; margin: 0 -4px 0 auto; }
+.tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--dim); cursor: pointer; transition: background 150ms, color 150ms; }
+.tool:disabled { cursor: default; }
+.tool:not(:disabled):hover { background: var(--panel2); color: var(--text); }
+
+.main { display: grid; transition: opacity 200ms; }
+.main[inert] { opacity: .55; }
+
+/* No room beside the phone: the card floats above the "Slow video?" tag and the chat button. */
+@media (max-width: 680px) {
+  .panel { position: fixed; z-index: 50; top: auto; left: 0; right: 0; bottom: calc(144px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 156px - env(safe-area-inset-bottom)); margin-inline: auto; overflow-y: auto; transform-origin: 50% 100%; }
+  .panel::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .panel { animation: none; } }

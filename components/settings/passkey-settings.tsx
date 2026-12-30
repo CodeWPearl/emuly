@@ -49,7 +49,7 @@ export function PasskeySettings({ passkeys }: { passkeys: PasskeySummary[] }) {
     {passkeys.length === 0 ? <div className={s.passkeysEmpty}>
       <KeyRound size={20} aria-hidden="true" />
       <p>No passkeys yet.</p>
-      <Button tiny disabled={pending} onClick={add}>Add a passkey</Button>
+      <Button tiny disabled={pending} aria-busy={pending || undefined} onClick={add}>Add a passkey</Button>
     </div> : <ul className={s.passkeyList}>
       {passkeys.map(passkey => { const { icon: Icon, tint } = method(passkey.name); return <li key={passkey.id}>
         <span className={s.passkeyIcon} style={{ "--tint": tint } as React.CSSProperties}><Icon size={16} strokeWidth={1.75} aria-hidden="true" /></span>

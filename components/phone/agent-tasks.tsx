@@ -10,7 +10,7 @@ export type PhoneMood = "ready" | "starting" | "stopped";
 
 const icon = (d: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 
-const TASKS: { id: string; title: string; icon: ReactNode; task: string }[] = [
+export const TASKS: { id: string; title: string; icon: ReactNode; task: string }[] = [
   { id: "test", title: "Test my app", icon: icon(<><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3" /><path d="M7.5 14h9" /></>),
     task: "Build the Android app in my current project, install it on this phone, open it, and test the main flows. Report each problem with a screenshot." },
   { id: "install", title: "Install an APK", icon: icon(<><path d="M12 3v12M7 10l5 5 5-5" /><path d="M5 21h14" /></>),
@@ -25,14 +25,21 @@ const LEAD: Record<PhoneMood, string> = {
   stopped: "The phone is stopped. Wake it first and wait until Android is ready.\n",
 };
 
-export function AgentTasks({ id, name, mood, base }: { id: string; name: string; mood: PhoneMood; base: string }) {
+export type AgentPhone = { id: string; name: string; mood: PhoneMood; base: string };
+
+/** The text after the setup prompt: which phone to use, and the task. */
+export function taskText({ id, name, mood, base }: AgentPhone, task: string) {
+  return `\n\nThen use my Emuly phone "${name}" (id ${id}) at ${base}. Read ${base}/agent.md if you need the API.\n${LEAD[mood]}Task: ${task}`;
+}
+
+export function AgentTasks(phone: AgentPhone) {
   const notify = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   async function copy(taskId: string, task: string) {
     setBusy(taskId);
-    const tail = `\n\nThen use my Emuly phone "${name}" (id ${id}) at ${base}. Read ${base}/agent.md if you need the API.\n${LEAD[mood]}Task: ${task}`;
+    const tail = taskText(phone, task);
     const full = freshPrompt().then(f => ({ ...f, prompt: f.prompt + tail }));
     full.catch(() => {});
     try {

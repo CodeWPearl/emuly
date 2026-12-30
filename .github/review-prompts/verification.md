@@ -9,6 +9,8 @@ a realistic broken implementation that would still pass.
 - For documented examples, trace the command to the actual request and reply.
 - Compare baseline and branch conditions, revisions, sample sizes and failures.
   Name any result that cannot be reproduced from the instructions.
+- Does the evidence show which build, runner or transport handled the request?
+  Could the original bug still occur with every reported check passing?
 - Distinguish what you inspected from what you independently reproduced.
 
 Review the original issue and final diff independently. Work read-only.
