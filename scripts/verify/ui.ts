@@ -85,6 +85,10 @@ const SCENARIOS: [string, Scenario][] = [
       const tab = await open(browser, world, "/app", { viewport });
       try {
         await tab.page.getByText("running", { exact: true }).first().waitFor({ timeout: 10_000 });
+        // What a screen reader gets from each card. The controls work, so no card may say that they do not.
+        const cards = await Promise.all((await tab.page.getByRole("article").all()).map(card => card.ariaSnapshot()));
+        check(cards.length === 2 && cards.every(card => /button "(Stop|Wake)"/.test(card)), `${cards.length} cards, each needs a Stop or Wake button`);
+        check(!cards.some(card => /not connected/i.test(card)), "a card tells screen readers that its controls are not connected");
         await tab.page.screenshot({ path: shot(`app-${label}`), fullPage: true });
         await tab.page.goto(world.base + phonePath(RUN.id, "apps"));
         await appsPanel(tab.page).waitFor({ timeout: 10_000 });
@@ -92,6 +96,83 @@ const SCENARIOS: [string, Scenario][] = [
         tab.done();
       } finally { await tab.close(); }
     }
+  }],
+  ["dashboard: no sideways scroll and the open info tip stays on the screen at 375 px", async ({ world, browser }) => {
+    const tab = await open(browser, world, "/app", { viewport: { width: 375, height: 812 } });
+    try {
+      const button = tab.page.getByRole("button", { name: "How hours are counted" });
+      await tab.stream(); // The page is interactive now.
+      const over = await tab.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      await button.focus();
+      await tab.page.keyboard.press("Enter");
+      check(await button.getAttribute("aria-expanded") === "true", "Enter does not open the tip");
+      await sleep(300); // The tip's 140 ms transition.
+      const box = await tab.page.getByRole("tooltip").boundingBox();
+      check(box, "the open tip has no box");
+      const left = Math.round(box.x), right = Math.round(box.x + box.width);
+      check(over === 0 && left >= 0 && right <= 375, `sideways scroll ${over} px, open tip at ${left}..${right} of 375 px`);
+      tab.done();
+    } finally { await tab.close(); }
+  }],
+  ["apps: a control that the phone cannot serve says why, stays in the tab order and sends nothing", async ({ world, browser }) => {
+    const tab = await open(browser, world, phonePath(RUN.id, "apps"));
+    try {
+      const panel = appsPanel(tab.page);
+      await panel.waitFor({ timeout: 10_000 });
+      await tab.stream();
+      const refused = (error: string, message: string) => ({ error, message });
+      tab.runner.apps = { apps: [{ packageId: "com.example.app", versionCode: null, launchable: true }], fetchedAt: new Date().toISOString(),
+        unavailable: { apk_upload: refused("unsupported_action", "Uploading an APK is not available on this phone."), open: refused("runner_update_required", "not shown") } };
+      const posts: string[] = [];
+      tab.page.on("request", request => { if (request.method() !== "GET" && request.url().includes("/v1/phones/")) posts.push(new URL(request.url()).pathname); });
+      let choosers = 0;
+      tab.page.on("filechooser", () => { choosers++; });
+      await panel.getByRole("button", { name: "Refresh apps" }).click();
+      const controls: [string, string][] = [["Choose APK", "Uploading an APK is not available on this phone."], ["Open", "Update this phone to open apps."]];
+      for (const [name, reason] of controls) {
+        const button = panel.getByRole("button", { name, exact: true }).and(tab.page.locator("[aria-disabled=true]"));
+        await button.waitFor({ timeout: 5000 });
+        const described = await button.evaluate(element => document.getElementById(element.getAttribute("aria-describedby") ?? "")?.textContent);
+        check(described === reason, `${name}: the reason is "${described}"`);
+        await button.focus();
+        check(await button.evaluate(element => element === document.activeElement), `${name} cannot get the keyboard focus`);
+        await tab.page.keyboard.press("Enter");
+      }
+      await sleep(300);
+      check(posts.length === 0, `sent ${posts.join(", ")}`);
+      check(choosers === 0, "Choose APK opens the file chooser");
+      check(await panel.getByRole("button", { name: "Check update" }).isVisible(), "no way to update the phone");
+      check(await panel.getByRole("textbox", { name: "APK link" }).getAttribute("aria-disabled") === null, "the link install works on this phone, but is refused");
+      await tab.page.screenshot({ path: shot("apps-refused") });
+      tab.done();
+    } finally { await tab.close(); }
+  }],
+  ["apps: a failed install keeps its retry button, and one connection error shows once", async ({ world, browser }) => {
+    const tab = await open(browser, world, phonePath(RUN.id, "apps"));
+    try {
+      const panel = appsPanel(tab.page);
+      await panel.waitFor({ timeout: 10_000 });
+      await tab.stream();
+      const refresh = panel.getByRole("button", { name: "Refresh apps" }), retry = panel.getByRole("button", { name: "Retry connection" });
+      const message = "The phone did not answer. Try again.", shown = panel.getByText(message);
+      tab.runner.failure = message;
+      await panel.getByRole("textbox", { name: "APK link" }).fill("https://example.com/demo.apk");
+      await panel.getByRole("button", { name: "Install", exact: true }).click();
+      await retry.waitFor({ timeout: 5000 });
+      await refresh.click();
+      await until(async () => check(await shown.count() === 2, "the app list does not show its error"), 5000);
+      check(await retry.isVisible(), "the retry button of the failed install is gone");
+      tab.runner.failure = undefined;
+      tab.runner.installed = { ...operation(), source: "url", filename: "demo.apk", stage: "succeeded", bytesReceived: 5, totalBytes: 5, canCancel: false };
+      await retry.click();
+      await progress(tab.page).getByText("App installed").first().waitFor({ timeout: 5000 });
+      tab.runner.failure = message;
+      await refresh.click();
+      await shown.first().waitFor({ timeout: 5000 });
+      await sleep(300);
+      check(await shown.count() === 1 && await retry.count() === 0, `the error shows ${await shown.count()} times, with ${await retry.count()} retry buttons`);
+      tab.done({ ignore: /502/ });
+    } finally { await tab.close(); }
   }],
   ["install: upload to App installed, then failed, then cancelled, with no page render", async ({ world, sim, browser }) => {
     const tab = await open(browser, world, phonePath(RUN.id, "apps"));
@@ -268,6 +349,32 @@ const SCENARIOS: [string, Scenario][] = [
       tab.done({ ignore: /EventSource|events/ });
       return "asked at 60-75 s and 120-135 s";
     } finally { await tab.close(); }
+  }],
+  ["stop: the timer goes on when a new event comes and GitHub accepts the stop", async ({ world, browser }) => {
+    const event = (secondsAgo: number, message: string) => world.database.execute({
+      sql: "INSERT INTO events (user_id, phone_id, ts, kind, message) VALUES (1, ?, ?, 'step', ?)",
+      args: [RUN.id, new Date(Date.now() - secondsAgo * 1000).toISOString(), message] });
+    const store = (state: string, android: string) => world.database.execute({ sql: "UPDATE phones SET state = ?, android_state = ? WHERE id = ?", args: [state, android, RUN.id] });
+    await event(95, "stop requested");
+    await store("running", "stopping");
+    try {
+      const tab = await open(browser, world, phonePath(RUN.id));
+      try {
+        await tab.page.getByRole("heading", { name: "Stopping Android" }).waitFor({ timeout: 10_000 });
+        await tab.stream();
+        await event(0, "Android graceful stop completed");
+        await store("stopping", "stopping");
+        await tab.page.getByRole("heading", { name: "Stopping the codespace" }).waitFor({ timeout: 10_000 });
+        const timer = await tab.page.getByRole("timer").innerText();
+        check(/^[12] min/.test(timer), `the timer shows "${timer}", 95 s after the stop began`);
+        await tab.page.screenshot({ path: shot("stop-timer") });
+        tab.done();
+        return timer;
+      } finally { await tab.close(); }
+    } finally {
+      await store("running", "ready");
+      await world.database.execute({ sql: "DELETE FROM events WHERE phone_id = ? AND message IN ('stop requested', 'Android graceful stop completed')", args: [RUN.id] });
+    }
   }],
   ["a stopped phone: the install panel is empty, a push for it changes nothing", async ({ world, sim, browser }) => {
     await world.database.execute({ sql: "UPDATE phones SET state = 'stopped' WHERE id = ?", args: [STOPPED.id] });
@@ -591,7 +698,7 @@ async function insertAction(database: Client, args = ["shell", "input", "keyeven
 // ---------------------------------------------------------------- the browser
 
 /** The fake runner of one tab. links and proxy reads are counted; `delayMs` holds their replies, `peak` is the most at once. */
-type FakeRunner = { operations: unknown[]; installReads: number; linkReads: number; proxyReads: number; links: unknown[];
+type FakeRunner = { /** The reply of GET /apps. */ apps: object; /** The reply of POST /app-installs. */ installed?: object; /** Set: every Apps call fails with this message. */ failure?: string; operations: unknown[]; installReads: number; linkReads: number; proxyReads: number; links: unknown[];
   delayMs: number; inFlight: number; peak: number };
 type Tab = { page: Page; context: BrowserContext; runner: FakeRunner;
   renders(): number; navigations(): number; navigated(): string; stream(): Promise<void>;
@@ -607,10 +714,13 @@ async function open(browser: Browser, world: World, path: string,
   const context = await browser.newContext({ viewport });
   const host = new URL(world.base).hostname;
   await context.addCookies([{ name: "emuly_session", value: world.session, domain: host, path: "/", httpOnly: true, sameSite: "Lax" }]);
-  const runner: FakeRunner = { operations: [], installReads: 0, linkReads: 0, proxyReads: 0, links: [], delayMs: 0, inFlight: 0, peak: 0 };
+  const runner: FakeRunner = { apps: { apps: [] }, operations: [], installReads: 0, linkReads: 0, proxyReads: 0, links: [], delayMs: 0, inFlight: 0, peak: 0 };
   await context.route(/\/v1\/phones\/[^/]+\/(apps|app-installs|links|proxy)(\?|$)/, async route => {
     const name = /\/(apps|app-installs|links|proxy)(\?|$)/.exec(route.request().url())![1];
     if (name === "app-installs") runner.installReads++;
+    if (runner.failure && name!.startsWith("app")) return route.fulfill({ status: 502, contentType: "application/json",
+      body: JSON.stringify({ error: "connection_unavailable", message: runner.failure }) });
+    if (runner.installed && route.request().method() === "POST") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(runner.installed) });
     const linkCall = name === "links" || name === "proxy";
     if (name === "links") runner.linkReads++;
     if (name === "proxy") runner.proxyReads++;
@@ -619,7 +729,7 @@ async function open(browser: Browser, world: World, path: string,
       await sleep(runner.delayMs);
       runner.inFlight--;
     }
-    const body = { apps: { apps: [] }, "app-installs": { operations: runner.operations }, links: { links: runner.links },
+    const body = { apps: runner.apps, "app-installs": { operations: runner.operations }, links: { links: runner.links },
       proxy: { mode: "direct", port: null, lock: false, laptop_connected: null, udp: "open" } }[name!];
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });

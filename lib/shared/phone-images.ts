@@ -19,7 +19,7 @@ type PhoneImage = { image: string; devcontainerPath: string };
 function olderAndroid(version: number, api: number) {
   const path = `.devcontainer/phone-android-${version}`;
   return {
-    version,
+    version, api,
     standard: {
       image: `system-images;android-${api};google_apis;x86_64`,
       devcontainerPath: `${path}/devcontainer.json`,
@@ -33,7 +33,7 @@ function olderAndroid(version: number, api: number) {
 
 /** The Android versions of a new phone, newest first. */
 export const ANDROID_VERSIONS = [
-  { version: 16, standard: PHONE_IMAGES.standard, playStore: PHONE_IMAGES.playStore },
+  { version: 16, api: 36, standard: PHONE_IMAGES.standard, playStore: PHONE_IMAGES.playStore },
   olderAndroid(15, 35),
   olderAndroid(14, 34),
   olderAndroid(13, 33),

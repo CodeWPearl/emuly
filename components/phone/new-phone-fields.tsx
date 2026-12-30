@@ -5,6 +5,7 @@ import { Select } from "@/components/ui/select";
 import { DEFAULT_DEVICE_PRESET, DEVICE_PRESETS } from "@/lib/shared/device-presets";
 import { IDLE_MAX, IDLE_MIN, IDLE_PRESETS, idleLabel } from "@/lib/shared/idle";
 import { ANDROID_VERSIONS, DEFAULT_ANDROID_VERSION } from "@/lib/shared/phone-images";
+import { DEFAULT_PLAY_STORE, PHONE_HOST } from "@/lib/shared/phone-config";
 import { DevicePreview } from "./device-preview";
 import { androidLimits, VersionPreview } from "./version-preview";
 import f from "./new-phone-fields.module.css";
@@ -18,12 +19,12 @@ export function NewPhoneFields({ defaultIdle }: { defaultIdle: number }) {
   const [preset, setPreset] = useState(DEFAULT_DEVICE_PRESET);
   const [version, setVersion] = useState(DEFAULT_ANDROID_VERSION);
   const limits = androidLimits(version);
-  const [play, setPlay] = useState(false);
+  const [play, setPlay] = useState(DEFAULT_PLAY_STORE);
   const [idle, setIdle] = useState((IDLE_PRESETS as readonly number[]).includes(defaultIdle) ? String(defaultIdle) : "custom");
   const [custom, setCustom] = useState(String(defaultIdle));
   return <>
     {/* Every phone uses the 4-core machine (PHONE_MACHINE in lib/github/github.ts). */}
-    <p className={f.specs}>4 cores<i />16 GB RAM<i />32 GB disk</p>
+    <p className={f.specs}>{PHONE_HOST.cores} cores<i />{PHONE_HOST.memoryGB} GB RAM<i />{PHONE_HOST.diskGB} GB disk</p>
     <div className={f.rows}>
       <div><label htmlFor="np-type">Phone type</label><span className={f.control}><Select id="np-type" value={preset} onChange={setPreset} options={TYPES} renderPreview={shown => <DevicePreview shown={shown} />} /></span></div>
       <div><label htmlFor="np-android">Android version</label><span className={f.control}><Select id="np-android" describedBy="np-limits" value={String(version)} onChange={value => setVersion(Number(value))} options={VERSIONS} renderPreview={shown => <VersionPreview shown={shown} />} /></span></div>
@@ -34,7 +35,8 @@ export function NewPhoneFields({ defaultIdle }: { defaultIdle: number }) {
           Sign in with Google to get apps. Google Play phones have no root access, so you cannot install a system CA certificate.
         </InfoTip></span>
         <span className={f.end}>
-          <input id="np-play" type="checkbox" role="switch" aria-checked={play} className={f.switch} checked={play} onChange={event => setPlay(event.target.checked)} />
+          {/* A button, not a checkbox: React resets the form after a refused create, which turned a checkbox off while `play` stayed on. */}
+          <button id="np-play" type="button" role="switch" aria-label="Google Play" aria-checked={play} className={f.switch} onClick={() => setPlay(!play)} />
         </span>
       </div>
       <div>

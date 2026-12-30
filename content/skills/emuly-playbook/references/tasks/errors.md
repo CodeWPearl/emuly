@@ -55,6 +55,7 @@ Do not retry with the same values.
 
 ## connection_unavailable
 Emuly could not reach the phone. Read the phone with `GET /v1/phones/<id>` before you retry.
+If the message says that nothing was done, retry the same request after a few seconds, at most 3 times.
 
 ## denied
 The user kept the phone on the delete approval page. Do not delete it.
@@ -241,7 +242,8 @@ the extra one. Do not retry before that.
 The phone is not running with Android ready. `fix` depends on the phone's stage: a stopped phone needs a start,
 then a wait. A starting or booting phone only needs a wait: do not start it again. A stopping phone, or one
 that Emuly is renewing (`keeping`), needs a wait for `stopped`, then a start. After a stop that was not
-confirmed, `fix` is a new stop.
+confirmed, `fix` is a new stop. After a failed Android boot, `fix` is a stop, then a start: a start alone does
+not boot Android again.
 
 ## private_url
 The URL points to a private or local address. Use a public download link.
@@ -360,6 +362,11 @@ The install stopped while it ran. It may or may not be installed. List apps befo
 
 ## unsupported_abi
 The APK does not support this phone's processor. Use a universal APK.
+
+## unsupported_action
+This phone does not support the requested action, and nothing was done. Updating the runner will not add it: do not
+call `apps/update`, and do not send the same request again. If the reply has a `fix`, it is another way that works on
+this phone: fill in each `<...>` value and send it. Without a `fix`, tell the user that this phone cannot do it.
 
 ## unsupported_sdk
 The APK needs another Android version. Use an APK for this phone's Android version.

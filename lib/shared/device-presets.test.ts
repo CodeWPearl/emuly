@@ -4,8 +4,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { deviceEnv } from "../phone/device-env.ts";
 import { phoneImage } from "./phone-images.ts";
-import { DEVICE_PRESETS, deviceEnv, devicePreset } from "./device-presets.ts";
+import { DEVICE_PRESETS, devicePreset } from "./device-presets.ts";
 
 test("device presets have unique shell-safe ids and give boot.sh plain values", () => {
   assert.equal(new Set(DEVICE_PRESETS.map(p => p.id)).size, DEVICE_PRESETS.length);
@@ -27,6 +28,23 @@ test("every Android version prebuilds the same image the server sends", () => {
       assert.equal(deviceEnv("generic", play, version).split("\n")[0], command);
       assert.ok(readFileSync(new URL(`../../${devcontainerPath}`, import.meta.url), "utf8").includes(command));
     }
+  }
+});
+
+test("changing Google Play changes only the quoted image, preserving every screen and the final newline", () => {
+  const screens = [
+    ["generic", "", 720, 1440, 320],
+    ["pixel_9", "pixel_9", 1080, 2424, 420],
+    ["pixel_9_pro", "pixel_9_pro", 1280, 2856, 495],
+    ["small_phone", "small_phone", 720, 1280, 320],
+    ["galaxy_size", "", 1080, 2340, 425],
+    ["pixel_tablet", "pixel_tablet", 2560, 1600, 320],
+  ] as const;
+  assert.deepEqual(DEVICE_PRESETS.map(p => p.id), screens.map(([id]) => id));
+  for (const [id, device, width, height, density] of screens) {
+    const hardware = `EMULY_PRESET=${id}\nEMULY_DEVICE=${device}\nEMULY_LCD_WIDTH=${width}\nEMULY_LCD_HEIGHT=${height}\nEMULY_LCD_DENSITY=${density}\n`;
+    assert.equal(deviceEnv(id), `EMULY_IMAGE='system-images;android-36;google_apis;x86_64'\n${hardware}`);
+    assert.equal(deviceEnv(id, true), `EMULY_IMAGE='system-images;android-36;google_apis_playstore;x86_64'\n${hardware}`);
   }
 });
 

@@ -608,22 +608,22 @@
 .emptyPath > span { color: var(--dim); font-size: 13px; margin-bottom: 8px; align-self: start; }
 @media (max-width: 680px) { .emptyPaths { grid-template-columns: 1fr; } }
 /* New phone dialog */
-.newPhoneSkeletonSpec, .newPhoneSkeletonLabel, .newPhoneSkeletonChoice, .newPhoneSkeletonButton { background: var(--line2); border-radius: 6px; }
-.newPhoneSkeletonSpec { height: 67px; border-radius: 10px; }
+.newPhoneSkeletonLabel, .newPhoneSkeletonRows, .newPhoneSkeletonButton { background: var(--line2); border-radius: 6px; }
 .newPhoneSkeletonLabel { width: 120px; height: 16px; }
-.newPhoneSkeletonLabel + div { margin-top: 8px; }
-.newPhoneSkeletonChoice { height: 34px; }
+/* The three rows of new-phone-fields.module.css. */
+.newPhoneSkeletonRows { height: 166px; border-radius: 12px; }
+@media (max-width: 680px) { .newPhoneSkeletonRows { height: 184px; } }
 .newPhoneSkeletonButton { width: 120px; height: 40px; }
 .dialog { text-align: left; }
 .dialog .createForm { gap: 20px; }
 .specRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .specRow span { display: grid; gap: 2px; padding: 12px; border-radius: 10px; background: var(--panel2); color: var(--dim); font-size: 12px; }
 .specRow b { font: 600 20px var(--font-display), sans-serif; color: var(--text); letter-spacing: -.02em; }
-.dialog .idleChoices { width: 100%; display: grid; grid-template-columns: repeat(6, 1fr); }
-.dialog .idleChip span { text-align: center; }
+dialog .createForm .idleChoices { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+dialog .createForm .idleChip span { width: 100%; padding-inline: 2px; text-align: center; }
 .createFoot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line2); }
 .createFoot .createHint { margin: 0; text-align: left; }
-@media (max-width: 480px) { .dialog .idleChoices { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 540px) { dialog .createForm .idleChoices { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .emptyActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 .emptyOr { color: var(--dim); font-size: 13px; }
 .emptyActions > button:last-child, .emptyActions > :last-child button { background: transparent; color: var(--text); border: 1px solid var(--line); }
@@ -723,27 +723,27 @@
 .sleepPhone i { position: absolute; inset: 4px; border-radius: 8px; overflow: hidden; pointer-events: none; }
 .sleepPhone i::before, .sleepPhone i::after { content: ""; position: absolute; }
 /* Creating: three dots wave in the middle of the screen. */
-.sleepPhone[data-step="pending"] i::before { left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--accent); box-shadow: -8px 0 0 var(--accent), 8px 0 0 var(--accent); animation: phoneDots 1.2s ease-in-out infinite; }
+.sleepPhone[data-step="codespace_creating"] i::before { left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--accent); box-shadow: -8px 0 0 var(--accent), 8px 0 0 var(--accent); animation: phoneDots 1.2s ease-in-out infinite; }
 @keyframes phoneDots { 0%, 100% { box-shadow: -8px 0 0 color-mix(in srgb, var(--accent) 35%, transparent), 8px 0 0 color-mix(in srgb, var(--accent) 35%, transparent); opacity: .35; } 33% { box-shadow: -8px 0 0 var(--accent), 8px 0 0 color-mix(in srgb, var(--accent) 35%, transparent); opacity: .35; } 66% { box-shadow: -8px 0 0 color-mix(in srgb, var(--accent) 35%, transparent), 8px 0 0 color-mix(in srgb, var(--accent) 35%, transparent); opacity: 1; } 85% { box-shadow: -8px 0 0 color-mix(in srgb, var(--accent) 35%, transparent), 8px 0 0 var(--accent); opacity: .35; } }
 /* Starting the codespace: a light sweeps across the glass. */
-.sleepPhone:is([data-step="booting"], [data-step="keeping"]) i::before { inset: -20% -60%; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / .75) 50%, transparent 60%); animation: phoneSweep 1.8s ease-in-out infinite; }
+.sleepPhone:is([data-step="codespace_starting"], [data-step="android_setup"], [data-step="keeping"]) i::before { inset: -20% -60%; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / .75) 50%, transparent 60%); animation: phoneSweep 1.8s ease-in-out infinite; }
 @keyframes phoneSweep { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
 /* Android starting: a small ring spins in the middle. */
-.sleepPhone[data-step="android-booting"] i::before { left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); border-radius: 50%; animation: phoneSpin .9s linear infinite; }
+.sleepPhone[data-step="emulator_booting"] i::before { left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); border-radius: 50%; animation: phoneSpin .9s linear infinite; }
 @keyframes phoneSpin { to { transform: rotate(360deg); } }
 /* Stopping: the screen dims to dark. */
 .sleepPhone[data-step="stopping"] i::before { inset: 0; background: color-mix(in srgb, var(--text) 35%, transparent); animation: phoneDim 2.4s ease-in infinite; }
 @keyframes phoneDim { from { opacity: 0; } 70%, to { opacity: 1; } }
 
 /* Failed: a small warning mark on a warm screen; the phone shakes once. */
-.sleepPhone:is([data-step="android-failed"], [data-step="error"], [data-kind="needsyou"]) { border-color: color-mix(in srgb, #d97706 30%, var(--line)); animation: phoneShake .5s ease-in-out .2s 1 both; }
-.sleepPhone:is([data-step="android-failed"], [data-step="error"], [data-kind="needsyou"]) i::after { content: "!"; inset: 0; display: grid; place-items: center; font: 600 22px/1 var(--font-display), sans-serif; color: #c2610a; }
+.sleepPhone[data-kind="needsyou"] { border-color: color-mix(in srgb, #d97706 30%, var(--line)); animation: phoneShake .5s ease-in-out .2s 1 both; }
+.sleepPhone[data-kind="needsyou"] i::after { content: "!"; inset: 0; display: grid; place-items: center; font: 600 22px/1 var(--font-display), sans-serif; color: #c2610a; }
 .sleepPhone[data-kind="needsyou"] i::before { content: none; }
 @keyframes phoneShake { 20% { transform: rotate(-6deg); } 40% { transform: rotate(5deg); } 60% { transform: rotate(-3deg); } 80% { transform: rotate(2deg); } }
 
 /* Busy states: the screen glows softly. Problem states: a warm tint. */
 .sleepPhone:is([data-kind="booting"], [data-kind="stopping"])::before { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, var(--panel2)), color-mix(in srgb, var(--accent) 20%, var(--panel2))); }
-.sleepPhone:is([data-kind="error"], [data-kind="needsyou"], [data-step="android-failed"], [data-step="error"])::before { background: linear-gradient(160deg, color-mix(in srgb, #d97706 10%, var(--panel2)), color-mix(in srgb, #d97706 20%, var(--panel2))); }
+.sleepPhone[data-kind="needsyou"]::before { background: linear-gradient(160deg, color-mix(in srgb, #d97706 10%, var(--panel2)), color-mix(in srgb, #d97706 20%, var(--panel2))); }
 @media (prefers-reduced-motion: reduce) { .sleepPhone span { animation: none; opacity: .6; } .sleepPhone i::before, .sleepPhone { animation: none !important; } }
 
 .stageActions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }

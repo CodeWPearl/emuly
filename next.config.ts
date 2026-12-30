@@ -54,13 +54,15 @@ const nextConfig: NextConfig = {
   // :target-current marks the current section in the guide contents list. It is valid CSS and the build
   // keeps it, but Turbopack's parser does not know it yet. Remove this when the warning is gone upstream.
   turbopack: { ignoreIssue: [{ path: "**/components/marketing/article-page.module.css", description: /'target-current' is not recognized/ }] },
+  // A new git worktree starts with the build cache of the last used checkout, not a cold one.
+  experimental: { turbopackSeedCacheFromWorktree: true },
   // OAuth callback URLs contain one-time codes. Never write request URLs to dev logs.
   logging: { incomingRequests: false },  cacheComponents: true,
   partialPrefetching: true,
   // Codespace tunnel stack (lib/github/codespace-tunnel.ts). These packages use optional
   // requires (node-rsa, cpu-features) and native Node APIs, so load them with plain require.
   // GET /v1/cli serves this file; a traced deployment must contain it.
-  // lib/phone/phone-setup.ts reads phone/ by a dynamic path with turbopackIgnore, because
+  // lib/phone/phone-setup-files.ts reads phone/ by a dynamic path with turbopackIgnore, because
   // a traced dynamic path copies the whole repo (about 38 MB) into each function.
   outputFileTracingIncludes: { "/v1/cli": ["./bin/emuly.mjs"], "*": ["./phone/runner/*.mjs", "./phone/scripts/*"] },
   // Vercel uses Turso through @libsql/client/web, so native SQLite (about 9 MB per function) is dead

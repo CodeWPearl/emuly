@@ -690,4 +690,9 @@ export const MIGRATIONS = [
   // The Android version of the phone's system image (lib/shared/phone-images.ts). Fixed when the phone is made.
   // Every phone before this column runs Android 16.
   `ALTER TABLE phones ADD COLUMN android_version INTEGER NOT NULL DEFAULT 16;`,
+  // The start of the Android boot, and the attempt (android_started_at) that it belongs to. Read both only
+  // through lib/phone/boot-start.ts. They change only in a write that also changes android_started_at, which
+  // the dashboard trigger watches.
+  `ALTER TABLE phones ADD COLUMN boot_started_at TEXT;
+  ALTER TABLE phones ADD COLUMN boot_started_for TEXT;`,
 ];
