@@ -1,3 +1,4 @@
+import { agentGuides } from "./coding-agents";
 import type { Article } from "./article";
 
 const KEY = `base=https://emuly.xyz
@@ -41,7 +42,7 @@ export const AI_AGENTS: Article = {
   description: "Emuly is a free cloud Android emulator that Claude Code, Codex, Cursor and other AI coding agents control through an HTTP API. No install, no card. It runs in your own GitHub Codespace.",
   answer: "Emuly is a free cloud Android emulator that Claude Code, Codex, Cursor and other AI coding agents control through an HTTP API. There is nothing to install and no card. The phone runs in your own GitHub Codespace, on the hours your GitHub plan includes.",
   published: "2026-11-29",
-  updated: "2026-12-07",
+  updated: "2026-12-31",
   readMin: 4,
   keywords: ["free cloud Android emulator for AI agents", "Android emulator API", "Android emulator for Claude Code", "Android emulator for Codex", "Android emulator for Cursor", "hosted Android emulator no install", "Ramus alternative", "Phonebox alternative", "Android emulator HTTP API", "control Android emulator over HTTP", "test PWA on Android emulator"],
   sections: [
@@ -54,6 +55,10 @@ export const AI_AGENTS: Article = {
       { p: "The agent installs a small skill that tells it how to use the API. Then it starts a phone, waits for Android, and gives you a link to see the screen in your browser." },
       { p: "In my runs, Claude Code starts an Emuly phone, installs an app and tests the login in about 3 minutes." },
       { facts: true },
+    ] },
+    { id: "agents", title: "Find your agent’s Android guide", blocks: [
+      { p: "[Claude Duet](/claude-duet-android-emulator) uses browser sign-in. Choose another agent below for a test you can run after setup." },
+      { p: agentGuides.map(({ name, article }) => `[${name}](${article.path})`).join(" · ") },
     ] },
     { id: "can-do", title: "What your agent can do", blocks: [
       { list: [

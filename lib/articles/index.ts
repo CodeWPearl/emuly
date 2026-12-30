@@ -1,4 +1,6 @@
 import type { Article } from "./article";
+import { agentGuides } from "./coding-agents";
+import { CLAUDE_DUET } from "./claude-duet";
 import { AI_AGENTS } from "./ai-agents";
 import { APK_ONLINE } from "./test-apk-online";
 import { CODESPACES } from "./codespaces";
@@ -13,6 +15,6 @@ import { BROWSERSTACK_ALTERNATIVES, VS_BROWSERSTACK } from "./browserstack";
 import { alternativesHub, vsHub } from "./hubs";
 
 /** Every guide. Add a new one here, then add its page and .md route (see any guide folder). */
-const GUIDES: Article[] = [CLOUD_FREE, PRICING, AI_AGENTS, APK_ONLINE, CODESPACES, LOW_RAM, NO_VTX, AGENT_MCP, GENYMOTION_ALTERNATIVES, VS_GENYMOTION, APPETIZE_ALTERNATIVES, VS_APPETIZE, BROWSERSTACK_ALTERNATIVES, VS_BROWSERSTACK];
+const GUIDES: Article[] = [CLOUD_FREE, PRICING, AI_AGENTS, CLAUDE_DUET, APK_ONLINE, CODESPACES, LOW_RAM, NO_VTX, AGENT_MCP, GENYMOTION_ALTERNATIVES, VS_GENYMOTION, APPETIZE_ALTERNATIVES, VS_APPETIZE, BROWSERSTACK_ALTERNATIVES, VS_BROWSERSTACK];
 
-export const ARTICLES: Article[] = [...GUIDES, alternativesHub(GUIDES), vsHub(GUIDES)];
+export const ARTICLES: Article[] = [...GUIDES, ...agentGuides.map(g => g.article), alternativesHub(GUIDES), vsHub(GUIDES)];

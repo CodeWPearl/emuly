@@ -9,7 +9,7 @@ export type Block =
   | { list: [string, string][] }
   | { steps: string[] }
   | { table: { head: string[]; rows: string[][]; us?: string; /** ISO date the numbers were checked. Link each number to its source in the cell. */ checked?: string } }
-  | { code: string; title?: string }
+  | { code: string; title?: string; language?: "text" }
   | { note: string }
   | { facts: true };
 
@@ -58,7 +58,7 @@ function blockMarkdown(block: Block, b: string): string {
   if ("note" in block) return `> ${mdLinks(block.note, b)}`;
   if ("list" in block) return block.list.map(([k, v]) => `- **${k}:** ${mdLinks(v, b)}`).join("\n");
   if ("steps" in block) return block.steps.map((s, i) => `${i + 1}. ${mdLinks(s, b)}`).join("\n");
-  if ("code" in block) return "```sh\n" + block.code + "\n```";
+  if ("code" in block) return "```" + (block.language ?? "sh") + "\n" + block.code + "\n```";
   if ("facts" in block) return factsMarkdown();
   const { head, rows, checked } = block.table;
   return [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...rows.map(r => `| ${r.join(" | ")} |`)].join("\n")
