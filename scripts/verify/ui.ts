@@ -85,6 +85,10 @@ const SCENARIOS: [string, Scenario][] = [
       const tab = await open(browser, world, "/app", { viewport });
       try {
         await tab.page.getByText("running", { exact: true }).first().waitFor({ timeout: 10_000 });
+        // What a screen reader gets from each card. The controls work, so no card may say that they do not.
+        const cards = await Promise.all((await tab.page.getByRole("article").all()).map(card => card.ariaSnapshot()));
+        check(cards.length === 2 && cards.every(card => /button "(Stop|Wake)"/.test(card)), `${cards.length} cards, each needs a Stop or Wake button`);
+        check(!cards.some(card => /not connected/i.test(card)), "a card tells screen readers that its controls are not connected");
         await tab.page.screenshot({ path: shot(`app-${label}`), fullPage: true });
         await tab.page.goto(world.base + phonePath(RUN.id, "apps"));
         await appsPanel(tab.page).waitFor({ timeout: 10_000 });
@@ -92,6 +96,23 @@ const SCENARIOS: [string, Scenario][] = [
         tab.done();
       } finally { await tab.close(); }
     }
+  }],
+  ["dashboard: no sideways scroll and the open info tip stays on the screen at 375 px", async ({ world, browser }) => {
+    const tab = await open(browser, world, "/app", { viewport: { width: 375, height: 812 } });
+    try {
+      const button = tab.page.getByRole("button", { name: "How hours are counted" });
+      await tab.stream(); // The page is interactive now.
+      const over = await tab.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      await button.focus();
+      await tab.page.keyboard.press("Enter");
+      check(await button.getAttribute("aria-expanded") === "true", "Enter does not open the tip");
+      await sleep(300); // The tip's 140 ms transition.
+      const box = await tab.page.getByRole("tooltip").boundingBox();
+      check(box, "the open tip has no box");
+      const left = Math.round(box.x), right = Math.round(box.x + box.width);
+      check(over === 0 && left >= 0 && right <= 375, `sideways scroll ${over} px, open tip at ${left}..${right} of 375 px`);
+      tab.done();
+    } finally { await tab.close(); }
   }],
   ["install: upload to App installed, then failed, then cancelled, with no page render", async ({ world, sim, browser }) => {
     const tab = await open(browser, world, phonePath(RUN.id, "apps"));
@@ -268,6 +289,32 @@ const SCENARIOS: [string, Scenario][] = [
       tab.done({ ignore: /EventSource|events/ });
       return "asked at 60-75 s and 120-135 s";
     } finally { await tab.close(); }
+  }],
+  ["stop: the timer goes on when a new event comes and GitHub accepts the stop", async ({ world, browser }) => {
+    const event = (secondsAgo: number, message: string) => world.database.execute({
+      sql: "INSERT INTO events (user_id, phone_id, ts, kind, message) VALUES (1, ?, ?, 'step', ?)",
+      args: [RUN.id, new Date(Date.now() - secondsAgo * 1000).toISOString(), message] });
+    const store = (state: string, android: string) => world.database.execute({ sql: "UPDATE phones SET state = ?, android_state = ? WHERE id = ?", args: [state, android, RUN.id] });
+    await event(95, "stop requested");
+    await store("running", "stopping");
+    try {
+      const tab = await open(browser, world, phonePath(RUN.id));
+      try {
+        await tab.page.getByRole("heading", { name: "Stopping Android" }).waitFor({ timeout: 10_000 });
+        await tab.stream();
+        await event(0, "Android graceful stop completed");
+        await store("stopping", "stopping");
+        await tab.page.getByRole("heading", { name: "Stopping the codespace" }).waitFor({ timeout: 10_000 });
+        const timer = await tab.page.getByRole("timer").innerText();
+        check(/^[12] min/.test(timer), `the timer shows "${timer}", 95 s after the stop began`);
+        await tab.page.screenshot({ path: shot("stop-timer") });
+        tab.done();
+        return timer;
+      } finally { await tab.close(); }
+    } finally {
+      await store("running", "ready");
+      await world.database.execute({ sql: "DELETE FROM events WHERE phone_id = ? AND message IN ('stop requested', 'Android graceful stop completed')", args: [RUN.id] });
+    }
   }],
   ["a stopped phone: the install panel is empty, a push for it changes nothing", async ({ world, sim, browser }) => {
     await world.database.execute({ sql: "UPDATE phones SET state = 'stopped' WHERE id = ?", args: [STOPPED.id] });
