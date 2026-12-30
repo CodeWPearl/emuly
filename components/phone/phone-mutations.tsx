@@ -1,7 +1,7 @@
 "use client";
 import { dashboardChanged, parseDashboardMessage } from "@/lib/phone/install-view";
 import { phoneHref } from "@/lib/shared/keyboard";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { mutatePhone, phoneCreationOptions } from "@/app/actions/phones";
@@ -64,8 +64,15 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
   const [result, action, pending] = useActionState(mutatePhone, { message: "" });
   const router = useRouter();
   const creationError = useRef<HTMLParagraphElement>(null);
+  // Next keeps this page and its state while it is hidden, and runs the effects again when the user comes back
+  // (cacheComponents). So remember the result that already opened its phone, or "back" opens that phone again.
+  const openedFor = useRef<object | null>(null);
+  // The same reason: an open dialog would still be open.
+  useLayoutEffect(() => () => setOpen(false), []);
   // A created phone opens its page at once. The link below stays as a fallback.
   useEffect(() => {
+    if (openedFor.current === result) return;
+    openedFor.current = result;
     if (result.phoneId) router.push(phoneHref(result.phoneId));
     else if (result.message) creationError.current?.focus();
   }, [result, router]);
@@ -98,7 +105,7 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
         </div>
         {result.phoneId && dismissed !== result && <p role="status" className={s.createHint}>{result.message}</p>}
         {result.message && dismissed !== result && !result.phoneId && !(result.refused && running) && /hour|quota|billing|spending/i.test(result.message) && <p className={s.createHint}><a href="https://github.com/settings/billing/usage" target="_blank" rel="noreferrer">Check exact usage on GitHub</a>, then try again.</p>}
-        {result.phoneId && <Link href={phoneHref(result.phoneId)}>Open phone</Link>}
+        {result.phoneId && dismissed !== result && <Link href={phoneHref(result.phoneId)}>Open phone</Link>}
       </form>}
       {/* Outside the create form: forms cannot be nested. */}
       {options && !options.message && result.refused && running && dismissed !== result && <div className={s.createForm}>
