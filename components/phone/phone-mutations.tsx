@@ -8,12 +8,12 @@ import { mutatePhone, phoneCreationOptions } from "@/app/actions/phones";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InfoTip } from "@/components/ui/info-tip";
-import { IdleTimeoutField } from "@/components/settings/idle-timeout-field";
-import { HostSpecs } from "@/components/phone/host-specs";
+import { NewPhoneFields } from "@/components/phone/new-phone-fields";
 import { usePhoneAction } from "@/components/phone/use-phone-action";
-import { DEFAULT_DEVICE_PRESET, DEVICE_PRESETS, devicePreset } from "@/lib/shared/device-presets";
+import { PHONE_HOST } from "@/lib/shared/phone-config";
 import type { Usage } from "@/lib/data/usage";
 import s from "@/components/console.module.css";
+import sheet from "./new-phone-sheet.module.css";
 
 export function PhoneMutation({ id, state, prominent }: { id: string; state: string; prominent?: boolean }) {
   const [, action, pending] = usePhoneAction();
@@ -51,25 +51,27 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
   const [options, setOptions] = useState<Awaited<ReturnType<typeof phoneCreationOptions>> | null>(null);
   const left = Math.max(0, usage.allowance_core_hours - usage.used_core_hours);
   // Every phone uses the 4-core machine (PHONE_MACHINE in lib/github/github.ts).
-  const nextRate = usage.running.reduce((sum, phone) => sum + phone.cores, 4);
+  const nextRate = usage.running.reduce<number>((sum, phone) => sum + phone.cores, PHONE_HOST.cores);
   async function show() {
+    setDismissed(result);
     setOpen(true);
     setOptions(null);
     setOptions(await phoneCreationOptions());
   }
   const [open, setOpen] = useState(false);
-  const [presetId, setPresetId] = useState(DEFAULT_DEVICE_PRESET);
   // The refusal hides once the user stops phones; a new create result shows again.
   const [dismissed, setDismissed] = useState<object | null>(null);
   const [result, action, pending] = useActionState(mutatePhone, { message: "" });
   const router = useRouter();
+  const creationError = useRef<HTMLParagraphElement>(null);
   // A created phone opens its page at once. The link below stays as a fallback.
   useEffect(() => {
     if (result.phoneId) router.push(phoneHref(result.phoneId));
+    else if (result.message) creationError.current?.focus();
   }, [result, router]);
   return <>
     <Button onClick={() => { void show(); }}>New phone</Button>
-    {open && <Dialog title="New phone" close={() => { if (!pending) setOpen(false); }}>
+    {open && <Dialog title="New phone" className={sheet.sheet} drawer dismissible={!pending} close={() => setOpen(false)}>
       {!options ? <NewPhoneSkeleton />
       : options.message ? <div className={s.createForm}>
         <p className={s.createError} role="alert">{options.message}</p>
@@ -77,32 +79,14 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
       </div>
       : <form action={action} className={s.createForm}>
         <input type="hidden" name="operation" value="create" />
-        {/* Every phone uses the 4-core machine (PHONE_MACHINE in lib/github/github.ts). */}
-        <HostSpecs bare label="" rows={[["CPU", "4 cores"], ["RAM", "16 GB"], ["Disk", "32 GB"]]} />
+        <NewPhoneFields defaultIdle={options.settings.default_idle_min ?? 30} />
         {running && <p className={s.createHint}>Running phones share your hours, so each extra phone uses them faster.</p>}
         {stopped > 0 && <p className={s.createHint}>
           {stopped === 1 ? "1 stopped phone uses" : `${stopped} stopped phones use`} storage.{" "}
           <InfoTip label="About storage">GitHub bills storage for stopped codespaces. Delete the phones you do not need.</InfoTip>
         </p>}
-        <fieldset className={s.idleField}>
-          <legend>Phone type</legend>
-          <div className={s.idleChoices} role="radiogroup">
-            {DEVICE_PRESETS.map(preset => <label key={preset.id} className={s.idleChip}>
-              <input type="radio" name="devicePreset" value={preset.id} checked={presetId === preset.id} onChange={() => setPresetId(preset.id)} />
-              <span>{preset.short}</span>
-            </label>)}
-          </div>
-          <PresetHint key={presetId} id={presetId} />
-        </fieldset>
-        {/* Fixed when the phone is made: a Google Play phone has its own image (docs/play-store-plan.md). */}
-        {/* htmlFor: the InfoTip button is also labelable, so without it a click on the text goes to that button. */}
-        <label className={s.settingToggle} htmlFor="new-phone-play-store">
-          <span><b>Google Play <InfoTip label="About Google Play phones">
-            Sign in with Google to get apps. Some developer tools do not work on this phone.
-          </InfoTip><span className={s.tag}>Experimental</span></b><small>Install apps from the Play Store.</small></span>
-          <input id="new-phone-play-store" type="checkbox" role="switch" className={s.switch} name="playStore" value="1" />
-        </label>
-        <IdleTimeoutField name="idleTimeoutMin" defaultValue={options.settings.default_idle_min ?? 30} />
+        {result.message && !result.phoneId && dismissed !== result &&
+          <p ref={creationError} tabIndex={-1} role="status" aria-label={result.message} className={s.createError}>{result.message}</p>}
         <div className={s.createFoot}>
           <p className={s.createHint}>
             <strong>{(left / nextRate).toFixed(1)} h</strong> left{running ? ` with ${usage.running.length + 1} running` : " this month"}
@@ -112,8 +96,8 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
           </p>
           <Button disabled={pending}>{pending ? "Creating…" : running ? "Start another" : "Create phone"}</Button>
         </div>
-        {result.message && dismissed !== result && <p role="status" className={result.phoneId ? s.createHint : s.createError}>{result.message}</p>}
-        {result.message && !result.phoneId && !(result.refused && running) && /hour|quota|billing|spending/i.test(result.message) && <p className={s.createHint}><a href="https://github.com/settings/billing/usage" target="_blank" rel="noreferrer">Check exact usage on GitHub</a>, then try again.</p>}
+        {result.phoneId && dismissed !== result && <p role="status" className={s.createHint}>{result.message}</p>}
+        {result.message && dismissed !== result && !result.phoneId && !(result.refused && running) && /hour|quota|billing|spending/i.test(result.message) && <p className={s.createHint}><a href="https://github.com/settings/billing/usage" target="_blank" rel="noreferrer">Check exact usage on GitHub</a>, then try again.</p>}
         {result.phoneId && <Link href={phoneHref(result.phoneId)}>Open phone</Link>}
       </form>}
       {/* Outside the create form: forms cannot be nested. */}
@@ -125,23 +109,10 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
   </>;
 }
 
-/** The chosen type's screen size, shown under the chips. */
-function PresetHint({ id }: { id: string }) {
-  const preset = devicePreset(id) ?? DEVICE_PRESETS[0]!;
-  return <span className={s.presetHint} aria-live="polite">
-    {preset.label} · {preset.width ? `${preset.width} × ${preset.height}` : "standard screen"}
-  </span>;
-}
-
 function NewPhoneSkeleton() {
   return <div className={s.createForm} role="status" aria-label="Loading phone options" aria-busy="true">
     <div className={s.newPhoneSkeletonLabel} aria-hidden="true" />
-    <div aria-hidden="true">
-      <div className={s.newPhoneSkeletonLabel} />
-      <div className={s.idleChoices}>
-        {Array.from({ length: 6 }, (_, index) => <div className={s.newPhoneSkeletonChoice} key={index} />)}
-      </div>
-    </div>
+    <div className={s.newPhoneSkeletonRows} aria-hidden="true" />
     <div className={s.createFoot} aria-hidden="true">
       <div className={s.newPhoneSkeletonLabel} />
       <div className={s.newPhoneSkeletonButton} />
