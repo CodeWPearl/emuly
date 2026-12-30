@@ -4,14 +4,14 @@ import { createRunnerCapabilities } from "./runner-capabilities.ts";
 import { createRunnerUpgrade } from "./runner-upgrade.ts";
 
 /** A phone whose runner loses `fileFetch` while setup runs, with the real capability cache. */
-async function phoneWith(setup: () => Promise<{ state: string }>) {
+async function phoneWith(setup: () => Promise<{ state: "ready" | "working" | "failed" }>) {
   let names = ["apkUpload", "fileFetch"], asked = 0, setups = 0;
   const closed: string[] = [];
   const cache = createRunnerCapabilities(async () => { asked += 1; return Response.json({ ok: true, version: 1000, capabilities: names }); });
   const upgrade = createRunnerUpgrade({
     lease: (_id, work) => work(), phone: async (_userId, id) => id === "p1" ? { codespace_name: "cs" } : null,
     setup: async () => { setups += 1; names = ["apkUpload"]; return setup(); },
-    forget: cache.forget, close: (_userId, _id, codespaceName) => { closed.push(codespaceName); },
+    changed: cache.forget, ready: (_userId, _id, codespaceName) => { closed.push(codespaceName); },
   });
   const list = async () => [...(await cache.report(7, "p1", ["apkUpload"])).capabilities];
   assert.deepEqual(await list(), ["apkUpload", "fileFetch"]);
@@ -19,7 +19,7 @@ async function phoneWith(setup: () => Promise<{ state: string }>) {
 }
 
 for (const [name, setup, error] of [
-  ["setup answers failed", async () => ({ state: "failed" }), /Phone setup failed/],
+  ["setup answers failed", async () => ({ state: "failed" as const }), /Phone setup failed/],
   ["setup throws", async () => { throw new Error("ssh ended"); }, /ssh ended/],
 ] as const) test(`130-A4: after an update that fails (${name}), the runner is asked again`, async () => {
   const phone = await phoneWith(setup);

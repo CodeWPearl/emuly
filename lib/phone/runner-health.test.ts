@@ -4,8 +4,9 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { bootFailure, createDeviceState, DEVICE_FAILURES } from "../../phone/runner/device-state.mjs";
 import { CAPABILITIES, healthReply, installedImage } from "../../phone/runner/health.mjs";
-import { setupScript } from "./phone-setup.ts";
-import { hostFields, runnerCurrent, runnerIdle, runnerNewer } from "./runner-update.ts";
+import { RUNNER_VERSION, setupScript } from "./phone-setup.ts";
+import { keyMatches, runnerFit } from "./runner-compatibility.ts";
+import { hostFields, runnerIdle } from "./runner-update.ts";
 import { createRunnerCapabilities } from "./runner-capabilities.ts";
 
 const SCRIPTS = "0123456789abcdef";
@@ -159,9 +160,10 @@ test("the installed image comes from config.ini, and an unknown part stays out",
 
 test("old readers get the same answers from the new reply", async () => {
   const now = reply({ device: { state: "failed", reason: "emulator_exited" }, booted: false });
-  assert.equal(runnerCurrent(now, 124, SCRIPTS, "00ff00ff"), true);
-  assert.equal(runnerCurrent(now, 124, "other", "00ff00ff"), false);
-  assert.equal(runnerNewer(now, 123), true);
+  assert.equal(runnerFit(now, 124, SCRIPTS), "current");
+  assert.equal(keyMatches(now, "00ff00ff"), true);
+  assert.equal(runnerFit(now, 124, "other"), "outdated");
+  assert.equal(runnerFit(now, 123, SCRIPTS), "newer");
   assert.deepEqual(hostFields(now), { imageVersion: 2, diskFreeMb: 20000, diskTotalMb: 31182 });
   assert.equal(runnerIdle(now), true);
   for (const use of [{ viewers: 1 }, { links: 1 }, { work: 1 }, { idle_ms: 0 }]) {
@@ -170,7 +172,7 @@ test("old readers get the same answers from the new reply", async () => {
   assert.deepEqual((await createRunnerCapabilities(async () => Response.json(now)).report(1, "p")).capabilities, [...CAPABILITIES]);
   // A reply from before this format: no device, no configuration, and before runner 17 no busy.
   const legacy = { ok: true, version: 16, scripts: SCRIPTS };
-  assert.equal(runnerCurrent(legacy, 124, SCRIPTS), false);
+  assert.equal(runnerFit(legacy, 124, SCRIPTS), "outdated");
   assert.equal(runnerIdle(legacy), true);
   assert.deepEqual(hostFields(legacy), { imageVersion: null, diskFreeMb: null, diskTotalMb: null });
 });
@@ -188,7 +190,7 @@ test("a caller without a key gets only numbers, booleans and known words", () =>
 // The real script text of the setup, as the codespace gets it.
 const script = setupScript();
 const part = (name: string) => script.match(new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}$`, "m"))?.[0] ?? assert.fail(name);
-const wanted = { version: Number(script.match(/"version":(\d+)\[/)![1]), scripts: script.match(/"scripts":"([a-f0-9]{16})"/)![1]! };
+const wanted = { version: RUNNER_VERSION, scripts: script.match(/"scripts":"([a-f0-9]{16})"/)![1]! };
 /** Runs the script's own version check and reason line on one reply. */
 function setupReads(body: unknown) {
   const run = spawnSync("bash", ["--noprofile", "--norc", "-c", `curl() { printf '%s' "$BODY"; }; pgrep() { echo 1; }
@@ -204,7 +206,9 @@ test("the setup script's grep reads the right version and scripts from every rep
   const devices = [{}, { state: "ready" }, { state: "failed", reason: "emulator_exited" }] as const;
   for (const device of devices) assert.deepEqual(setupReads(reply({ ...wanted, device })), { current: "current", health: fields }, JSON.stringify(device));
   assert.equal(setupReads(reply({ ...wanted, version: wanted.version - 1 })).current, "replace");
-  assert.equal(setupReads(reply({ ...wanted, version: wanted.version * 10 })).current, "replace", "a longer number is another version");
+  assert.equal(setupReads(reply({ ...wanted, version: Math.floor(wanted.version / 10) })).current, "replace", "a shorter number is another version");
+  assert.equal(setupReads(reply({ ...wanted, scripts: "f".repeat(16) })).current, "replace");
+  assert.equal(setupReads(reply({ ...wanted, version: wanted.version + 1, scripts: "f".repeat(16) })).current, "current", "a newer runner stays");
   // A runner from before this format, as version 124 sent it.
   const { device, configuration, ...legacy } = reply(wanted);
   assert.ok(device && configuration);

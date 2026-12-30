@@ -14,9 +14,10 @@ import { appsCheck, directChunkGate } from "@/lib/phone/apps-runner-gate";
 import { withApiUsage } from "@/lib/diagnostics/api-usage-route";
 import { directChunks } from "@/lib/phone/direct-stream";
 
-const setup = createPhoneSetup({ token: getAccessToken });
-const upgrade = createRunnerUpgrade({ lease: (id, work) => withLease(asyncDb(), `setup:${id}`, work), phone: findPhone, setup,
-  forget: runnerCapabilities.forget, close: (userId, id, codespaceName) => closeRunner(userId, id, codespaceName, "scripts_updated") });
+const upgrade = createRunnerUpgrade({ phone: findPhone, setup: createPhoneSetup({ token: getAccessToken }),
+  lease: (id, work) => withLease(asyncDb(), `setup:${id}`, work),
+  ready: (userId, id, codespaceName) => closeRunner(userId, id, codespaceName, "scripts_updated"),
+  changed: runnerCapabilities.forget });
 const handle = createPhoneAppsApi({ user: getUser, phone: findPhone, action: recordPhoneAgentAction, log: recordPhoneInstall, logRoute: entry => recordInstallRoute(asyncDb(), entry), logLateTicket: entry => recordLateTicket(asyncDb(), entry),
   // Fail open: a missing relay_upload_bytes table (migration not run yet) or a database fault must not stop installs.
   relay: { allowance: userId => relayAllowance(asyncDb(), userId).catch(error => {
