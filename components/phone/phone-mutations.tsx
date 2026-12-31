@@ -3,17 +3,19 @@ import { dashboardChanged, parseDashboardMessage } from "@/lib/phone/install-vie
 import { phoneHref } from "@/lib/shared/keyboard";
 import { useActionState, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { mutatePhone, phoneCreationOptions } from "@/app/actions/phones";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InfoTip } from "@/components/ui/info-tip";
+import { CreatingPhone } from "@/components/phone/creating-phone";
 import { NewPhoneFields } from "@/components/phone/new-phone-fields";
 import { usePhoneAction } from "@/components/phone/use-phone-action";
 import { PHONE_HOST } from "@/lib/shared/phone-config";
 import type { Usage } from "@/lib/data/usage";
 import s from "@/components/console.module.css";
+import { DEFAULT_DEVICE_PRESET } from "@/lib/shared/device-presets";
 import sheet from "./new-phone-sheet.module.css";
+import w from "./creating-phone.module.css";
 
 export function PhoneMutation({ id, state, prominent }: { id: string; state: string; prominent?: boolean }) {
   const [, action, pending] = usePhoneAction();
@@ -21,7 +23,7 @@ export function PhoneMutation({ id, state, prominent }: { id: string; state: str
   return <form action={action} className={s.phoneMutation} data-phone-mutation={operation} data-phone-id={id}>
     <input type="hidden" name="operation" value={operation} />
     <input type="hidden" name="phoneId" value={id} />
-    <Button tiny={!prominent} variant={prominent && operation === "start" ? "default" : "ghost"} className={prominent && operation === "start" ? s.wakeBig : undefined} disabled={pending || state === "stopping" || state === "keeping"}>{prominent && operation === "start" && !pending && <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M8 1.75v5.5" /><path d="M4.4 3.9a5.25 5.25 0 1 0 7.2 0" /></svg>}{state === "keeping" ? "Keeping…" : pending ? "Sending…" : operation === "start" ? "Wake" : state === "stopping" ? "Stopping…" : "Stop"}</Button>
+    <Button tiny={!prominent} variant={prominent && operation === "start" ? "default" : "ghost"} className={prominent && operation === "start" ? s.wakeBig : undefined} disabled={pending || state === "stopping" || state === "keeping"} aria-busy={pending || undefined}>{prominent && operation === "start" && !pending && <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M8 1.75v5.5" /><path d="M4.4 3.9a5.25 5.25 0 1 0 7.2 0" /></svg>}{state === "keeping" ? "Keeping…" : pending ? "Sending…" : operation === "start" ? "Wake" : state === "stopping" ? "Stopping…" : "Stop"}</Button>
   </form>;
 }
 
@@ -30,7 +32,7 @@ export function KeepPhone({ id }: { id: string }) {
   return <form action={action} className={s.keepPhone}>
     <input type="hidden" name="operation" value="keep" />
     <input type="hidden" name="phoneId" value={id} />
-    <Button tiny variant="ghost" disabled={pending} aria-describedby={`keep-cost-${id}`}>{pending ? "Keeping…" : "Keep it"}</Button>
+    <Button tiny variant="ghost" disabled={pending} aria-busy={pending || undefined} aria-describedby={`keep-cost-${id}`}>{pending ? "Keeping…" : "Keep it"}</Button>
     <span id={`keep-cost-${id}`}>Uses about 3 minutes of your hours.</span>
   </form>;
 }
@@ -40,7 +42,7 @@ export function RetryBoot({ id }: { id: string }) {
   return <form action={action}>
     <input type="hidden" name="operation" value="retryBoot" />
     <input type="hidden" name="phoneId" value={id} />
-    <Button tiny disabled={pending}>{pending ? "Sending…" : "Retry boot"}</Button>
+    <Button tiny disabled={pending} aria-busy={pending || undefined}>{pending ? "Sending…" : "Retry boot"}</Button>
     {result.message && <p role="status">{result.message}</p>}
   </form>;
 }
@@ -61,21 +63,26 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
   const [open, setOpen] = useState(false);
   // The refusal hides once the user stops phones; a new create result shows again.
   const [dismissed, setDismissed] = useState<object | null>(null);
-  const [result, action, pending] = useActionState(mutatePhone, { message: "" });
   const router = useRouter();
+  // A created phone opens its page here, not in an effect: the first phone replaces the empty page, which removes
+  // this component before an effect can run. It also runs once only, so "back" does not open the phone again.
+  const [result, action, pending] = useActionState(async (previous: Awaited<ReturnType<typeof mutatePhone>>, form: FormData) => {
+    const next = await mutatePhone(previous, form);
+    if (next.phoneId) router.push(phoneHref(next.phoneId));
+    return next;
+  }, { message: "" });
+  // The phone type that was sent, for the drawing.
+  const [preset, setPreset] = useState<string>(DEFAULT_DEVICE_PRESET);
+  const createdHref = !pending && result.phoneId && dismissed !== result ? phoneHref(result.phoneId) : undefined;
+  const waiting = pending || Boolean(createdHref);
   const creationError = useRef<HTMLParagraphElement>(null);
-  // Next keeps this page and its state while it is hidden, and runs the effects again when the user comes back
-  // (cacheComponents). So remember the result that already opened its phone, or "back" opens that phone again.
-  const openedFor = useRef<object | null>(null);
-  // The same reason: an open dialog would still be open.
+  // Next keeps this page and its state while it is hidden (cacheComponents), so an open dialog would still be open
+  // when the user comes back.
   useLayoutEffect(() => () => setOpen(false), []);
-  // A created phone opens its page at once. The link below stays as a fallback.
+  // The link in CreatingPhone is a fallback for a page that does not open.
   useEffect(() => {
-    if (openedFor.current === result) return;
-    openedFor.current = result;
-    if (result.phoneId) router.push(phoneHref(result.phoneId));
-    else if (result.message) creationError.current?.focus();
-  }, [result, router]);
+    if (result.message && !result.phoneId) creationError.current?.focus();
+  }, [result]);
   return <>
     <Button onClick={() => { void show(); }}>New phone</Button>
     {open && <Dialog title="New phone" className={sheet.sheet} drawer dismissible={!pending} close={() => setOpen(false)}>
@@ -84,7 +91,8 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
         <p className={s.createError} role="alert">{options.message}</p>
         <Button onClick={() => { void show(); }}>Try again</Button>
       </div>
-      : <form action={action} className={s.createForm}>
+      : <div className={w.swap} data-waiting={waiting || undefined}><form action={action} className={s.createForm} inert={waiting}
+        onSubmit={event => setPreset(String(new FormData(event.currentTarget).get("devicePreset")))}>
         <input type="hidden" name="operation" value="create" />
         <NewPhoneFields defaultIdle={options.settings.default_idle_min ?? 30} />
         {running && <p className={s.createHint}>Running phones share your hours, so each extra phone uses them faster.</p>}
@@ -101,14 +109,14 @@ export function NewPhone({ usage, stopped = 0 }: { usage: Usage; stopped?: numbe
               Estimated from Emuly phones only. Other codespaces use the same hours. Stopped phones are kept for 30 days.
             </InfoTip>
           </p>
-          <Button disabled={pending}>{pending ? "Creating…" : running ? "Start another" : "Create phone"}</Button>
+          <Button disabled={pending} aria-busy={pending || undefined}>{pending ? "Creating…" : running ? "Start another" : "Create phone"}</Button>
         </div>
-        {result.phoneId && dismissed !== result && <p role="status" className={s.createHint}>{result.message}</p>}
         {result.message && dismissed !== result && !result.phoneId && !(result.refused && running) && /hour|quota|billing|spending/i.test(result.message) && <p className={s.createHint}><a href="https://github.com/settings/billing/usage" target="_blank" rel="noreferrer">Check exact usage on GitHub</a>, then try again.</p>}
-        {result.phoneId && dismissed !== result && <Link href={phoneHref(result.phoneId)}>Open phone</Link>}
-      </form>}
+      </form>
+        {waiting && <CreatingPhone preset={preset} href={createdHref} />}
+      </div>}
       {/* Outside the create form: forms cannot be nested. */}
-      {options && !options.message && result.refused && running && dismissed !== result && <div className={s.createForm}>
+      {options && !options.message && !waiting && result.refused && running && dismissed !== result && <div className={s.createForm}>
         <p className={s.createHint}>GitHub limits how many codespaces can run. Stop a phone, then try again.</p>
         <StopAll count={usage.running.length} onSubmit={() => setDismissed(result)} />
       </div>}
@@ -290,6 +298,6 @@ export function StopAll({ count, onSubmit }: { count: number; onSubmit?: () => v
   const [, action, pending] = usePhoneAction();
   if (!count) return null;
   return <form action={action} onSubmit={onSubmit}><input type="hidden" name="operation" value="stopAll" />
-    <Button variant="ghost" disabled={pending}>{pending ? "Stopping..." : "Stop all running"}</Button>
+    <Button variant="ghost" disabled={pending} aria-busy={pending || undefined}>{pending ? "Stopping..." : "Stop all running"}</Button>
   </form>;
 }

@@ -70,7 +70,7 @@ function EndpointForm({ hook, pending, submit }: { hook?: Webhook; pending: bool
           required value={url} onChange={event => setUrl(event.target.value)} aria-invalid={!!error}
           aria-describedby={error ? `${id}-error` : undefined} />
       </label>
-      <Button disabled={pending || !!error || !url}>{hook ? "Update" : "Add"}</Button>
+      <Button disabled={pending || !!error || !url} aria-busy={pending || undefined}>{hook ? "Update" : "Add"}</Button>
     </div>
     {error && <p id={`${id}-error`} className={s.webhookError} role="status">{error}</p>}
     <EventChoices key={generation} events={hook?.events} />
@@ -149,7 +149,7 @@ function Endpoint({ hook, initialDeliveries, pending, run, reveal }: { hook: Web
       <Button tiny variant="ghost" onClick={() => setRemoving(false)}>Cancel</Button>
     </div>}
     <div className={s.webhookTestRow}>
-      <Button tiny disabled={pending || sending || !hook.enabled} onClick={() => void test()}>{sending ? "Sending…" : "Send test"}</Button>
+      <Button tiny disabled={pending || sending || !hook.enabled} aria-busy={sending || undefined} onClick={() => void test()}>{sending ? "Sending…" : "Send test"}</Button>
       <span className={s.webhookResult} data-ok={success} aria-live="polite">{result && (typeof result === "string" ? `Failed · ${result}`
         : success ? `${result.status} · ${result.duration_ms} ms` : `Failed · ${result.status ? `HTTP ${result.status}` : "Network error or timeout"}`)}</span>
     </div>

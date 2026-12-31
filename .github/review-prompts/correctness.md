@@ -4,6 +4,9 @@ Trace changed branches against the previous behavior. Pick concrete inputs that
 could produce a wrong result and explain the expected and actual outcomes.
 
 - Check empty, invalid and boundary values, older clients and saved records.
+- What happens when the server and runner are on different versions?
+- Trace two overlapping requests. Can a late result overwrite a newer decision
+  or cause the same side effect twice?
 - Where relevant, follow cancellation, retry, timeout and cleanup paths.
 - Check ownership and permissions before side effects or fallback suggestions.
   Could a caller access another user's phone or receive unusable advice?

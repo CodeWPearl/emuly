@@ -1,6 +1,8 @@
 /** Public text for the landing page, its Markdown copy, llms.txt and the JSON-LD.
     One source, so the HTML page and the Markdown that AI agents read never differ. */
 
+import { agentGuides } from "./articles/coding-agents.ts";
+
 export const SITE_NAME = "Emuly";
 export const SITE_TITLE = "Emuly — a free Android emulator in the cloud";
 export const SITE_DESCRIPTION =
@@ -19,6 +21,7 @@ export const FAQS: Faq[] = [
   { q: "How does it compare to BrowserStack, Appetize or Genymotion?", article: "/compare", date: "2026-10-14", a: "Those services give a one-time trial or a few free minutes a month. Emuly gives about 30 hours a month on GitHub Free, because it uses your own Codespaces hours. They do more in other areas, such as real phones or iOS.", link: { href: "/compare", text: "See the full comparison" } },
   { q: "Is Emuly the same as Emulo?", date: "2026-12-06", a: "No. Emuly (not Emulo) runs Android emulators in your own GitHub Codespaces. Emulo is a different tool for session logs." },
   { q: "Can I host it myself?", date: "2026-10-02", article: "/self-host", a: "Yes. One Docker container runs the whole app on your machine, with your own GitHub account. Your agent does the setup from one prompt. You only sign in to GitHub.", link: { href: "/self-host", text: "See how self-hosting works" } },
+  { q: "How do I give Claude Duet a free Android emulator in the cloud?", date: "2026-12-31", article: "/claude-duet-android-emulator", a: "Ask Claude Duet to open emuly.xyz/device/start in its browser and send you the sign-in link and code. Approve in your own browser. Duet can then control an Android phone using your included GitHub Codespaces hours, without a CLI or API key to paste.", link: { href: "/claude-duet-android-emulator", text: "Copy the Claude Duet prompt" } },
   { q: "Is there a free cloud Android emulator for AI agents?", date: "2026-11-29", article: "/free-cloud-android-emulator-for-ai-agents", a: "Yes. Emuly is a free cloud Android emulator that Claude Code, Codex, Cursor and other agents control through an HTTP API, with no install.", link: { href: "/free-cloud-android-emulator-for-ai-agents", text: "See the guide for AI agents" } },
   { q: "How do I run Android Studio's emulator in GitHub Codespaces?", date: "2026-11-29", article: "/android-emulator-in-github-codespaces", a: "Use a 4-core codespace with /dev/kvm, install the SDK command-line tools and an x86_64 image, and boot the emulator headless. Emuly does every step for you." },
   { q: "How do I install and test an APK online, without a phone?", date: "2026-11-29", article: "/test-apk-online", a: "Run the APK on a free cloud Android emulator such as Emuly. It shows the phone in your browser, and you install the APK with your agent or adb.", link: { href: "/test-apk-online", text: "See how to test an APK" } },
@@ -26,6 +29,11 @@ export const FAQS: Faq[] = [
   { q: "Can I run an Android emulator without VT-x or virtualization?", date: "2026-11-29", article: "/android-emulator-without-vt-x", a: "Not locally at a usable speed. Turn VT-x or AMD-V on in the BIOS, or use a real phone or a cloud emulator such as Emuly, which runs the virtualization on a remote machine." },
   { q: "Can I test a React Native or Expo app on Emuly?", date: "2026-12-08", link: { href: "/test-apk-online#frameworks", text: "See the React Native and Expo steps" }, a: "Yes. Run `emuly dev <phone>` and your local adb sees the cloud phone like a phone on a cable. Then use `npx react-native run-android` or `npx expo run:android` with hot reload, or build an APK and install it." },
   { q: "What GitHub permissions does Emuly ask for?", date: "2026-12-08", link: { href: "/privacy", text: "Read what Emuly keeps" }, a: "Only the `codespace` scope, which lets it manage codespaces in your account. It asks for no other scope. It keeps the token encrypted and uses it only to create, start and stop your phones." },
+  ...agentGuides.map(({ name, article }) => ({
+    q: `How do I give ${name} a free Android emulator in the cloud?`,
+    a: article.answer, date: article.updated, article: article.path,
+    link: { href: article.path, text: `Read the ${name} guide` },
+  })),
 ];
 
 /** Short facts near the top of each public page and its Markdown copy. Agents copy this block. */
@@ -56,6 +64,7 @@ ${FAQS.map(f => `## ${f.q}\n\n${f.a}${f.link ? ` [${f.link.text}](${b}${f.link.h
 ## Links
 
 - Start a free phone: ${b}
+- Free Android emulator for Claude Duet: ${b}/claude-duet-android-emulator.md
 - Free cloud Android emulator for AI agents: ${b}/free-cloud-android-emulator-for-ai-agents.md
 - Compare free cloud emulators: ${b}/compare.md
 `;
@@ -104,6 +113,7 @@ ${faqMarkdown(b)}
 
 ## Links
 
+- Free Android emulator for Claude Duet: ${b}/claude-duet-android-emulator.md
 - Free cloud Android emulator for AI agents: ${b}/free-cloud-android-emulator-for-ai-agents.md
 - All questions: ${b}/faq.md
 - Self-host: ${b}/self-host.md

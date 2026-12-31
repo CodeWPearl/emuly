@@ -19,6 +19,24 @@ the API and feature checks to the runner when relevant. Check the response the
 caller sees, including errors. A passing helper test cannot show that the actual
 route calls the helper.
 
+## Checks by change
+
+Use only the rows that apply, alongside the issue's evidence requirements.
+Use the [architecture guide](architecture.md) to locate the relevant callers.
+
+| Change | What to verify |
+| --- | --- |
+| Shared server logic | Compare the result for each affected dashboard, API and CLI caller. |
+| Runner behavior | Check a current runner, an older runner and an unavailable runner. Record the version that answered each live trial. |
+| Phone creation | Compare omitted fields, explicit choices and previously saved settings. |
+| Async operations | Overlap requests, cancel one and deliver a late response. Check the final state and side effects. |
+| Error handling | Trigger the failure and follow the recovery instructions from that state. |
+| Streaming | Force direct and relay separately. Confirm which path carried frames, then check reconnects and multiple viewers. |
+| Setup | Check fresh creation, wake and an update of an existing phone. Compare the saved configuration before and after. |
+| Performance | Compare equivalent workloads and report resource costs and regressions alongside timings. |
+| Documentation | Run changed commands as written in a suitable test environment and check the actual result. |
+| Refactoring | Compare observable results before and after, including failures. |
+
 ## What counts as evidence
 
 **Fixture tests** use controlled inputs, such as a temporary database or a fake

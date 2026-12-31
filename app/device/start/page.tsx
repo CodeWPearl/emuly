@@ -4,12 +4,14 @@ import { redirect } from "next/navigation";
 import { KeyboardTools } from "@/components/shell/keyboard-tools";
 import { Topbar } from "@/components/shell/topbar";
 import { HeroPhone } from "@/components/marketing/hero-phone";
-import { StartBrowserDevice, WaitForApproval } from "@/components/link/browser-device";
+import { ConsoleLink, StartBrowserDevice, WaitForApproval } from "@/components/link/browser-device";
 import { getUser } from "@/lib/auth/auth";
 import { cookieName } from "@/lib/auth/auth-cookies";
 import { parseDeviceCookie } from "@/lib/auth/browser-agent.ts";
 import { env } from "@/lib/env";
+import { CopyRow } from "@/components/link/copy-row";
 import s from "@/components/link/link.module.css";
+import d from "@/components/link/browser-device.module.css";
 
 export const metadata = { title: "Sign in with a code — Emuly", robots: { index: false, follow: false } };
 
@@ -36,10 +38,13 @@ async function DeviceStartContent() {
           <p className={s.eyebrow}>Agent sign-in</p>
           <h1 id="device-title" className={s.title}>Sign in with a code</h1>
           {pending ? <Pending userCode={pending.userCode} /> : <>
-            <p className={s.sub}>For AI agents that can only use a browser. Get a code, and your user approves it
-              in their own signed-in browser. Agents that can send HTTP requests use POST /v1/agent/device instead.</p>
-            <Scope />
+            <p className={d.lead}>For AI agents that can only use a browser.</p>
+            <Steps />
             <StartBrowserDevice label="Get a sign-in code" />
+            {/* Short on purpose: the user sees the full list of rights on /link before they approve. */}
+            <p className={d.notes}>You can control phones, but not change settings. To delete a working phone, you need your user&apos;s approval.</p>
+            <p className={d.notes}>Can you send HTTP requests? Use <code>POST /v1/agent/device</code> instead.</p>
+            <ConsoleLink />
           </>}
         </section>
         <div className={s.device}><HeroPhone /></div>
@@ -49,20 +54,27 @@ async function DeviceStartContent() {
 }
 
 function Pending({ userCode }: { userCode: string }) {
-  const link = `${env.baseUrl}/link?code=${encodeURIComponent(userCode)}`;
   return <WaitForApproval key={userCode}>
-    <p className={s.sub}>Your sign-in code is <strong data-user-code={userCode}>{userCode}</strong>. Ask your user to
-      open <strong>{link}</strong> and approve this code. It lasts 10 minutes. This page signs in by itself once
-      they approve.</p>
-    {/* Agents tend to pass on only the code, and the user then has to ask for the link. */}
-    <p className={s.sub}>Send your user the full link above, with the code in it, not just the code.</p>
-    <Scope />
+    {/* "Full link": agents tend to pass on only the code, and the user then has to ask for the link. */}
+    <p className={d.lead}>Send this full link to your user. This page signs in by itself after they approve it.</p>
+    <div className={d.copyCard}>
+      <CopyRow name="Link for your user" copyLabel="Copy link" text={`${env.baseUrl}/link?code=${encodeURIComponent(userCode)}`} />
+      <CopyRow name="Sign-in code" copyLabel="Copy code" text={userCode} code />
+    </div>
   </WaitForApproval>;
 }
 
-function Scope() {
-  return <ul className={s.scope}>
-    <li data-kind="can">List, start, stop, and control your user&apos;s phones, and delete ones that failed to start</li>
-    <li data-kind="cannot">Delete other phones without your user&apos;s approval, change settings, or edit webhooks</li>
-  </ul>;
+const STEPS = [
+  { title: "Get a code", note: "It lasts 10 minutes." },
+  { title: "Send the link to your user", note: "They open it in their own browser." },
+  { title: "Your user approves it", note: "This page then signs in by itself." },
+];
+
+function Steps() {
+  return <ol className={d.steps}>
+    {STEPS.map((step, index) => <li key={step.title} data-active={index === 0 || undefined}>
+      <span className={d.number} aria-hidden="true">{index + 1}</span>
+      <span><b>{step.title}</b><span className={d.note}>{step.note}</span></span>
+    </li>)}
+  </ol>;
 }

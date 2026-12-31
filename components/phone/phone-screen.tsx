@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { downloadRecording, usePhoneVideo } from "@/components/phone/use-phone-video";
 import { AgentOverlay } from "@/components/phone/agent-overlay";
 import { ScreenElements } from "@/components/phone/screen-elements";
+import { SCREEN_ACCEPT } from "@/components/phone/screen-accept";
 import { pngConnection } from "@/components/phone/png-connection";
 import { MAX_TEXT, textToSend } from "@/components/phone/phone-text-input";
 import { screenPoint, phoneKeys } from "@/lib/phone/phone-video";
-import { copyText, useToast } from "@/components/ui/ui-provider";
-import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/ui-provider";
+import { PhoneClipboard, type ClipboardView } from "@/components/phone/phone-clipboard";
+import { DesktopPopover } from "@/components/phone/desktop-popover";
 import { slowStartNote } from "@/lib/phone/slow-start";
 import s from "@/components/phone/phone-screen.module.css";
 import { NetworkNotice } from "@/components/phone/network-notice";
@@ -29,13 +31,6 @@ const controlIcons = {
   stopRecord: <><circle cx="12" cy="12" r="8" /><rect x="9" y="9" width="6" height="6" fill="currentColor" /></>,
 };
 
-
-type DesktopOs = "windows" | "mac" | "linux";
-const osLogos: Record<DesktopOs, { label: string; icon: React.ReactNode }> = {
-  windows: { label: "Windows", icon: <path d="M3 5.5 10.5 4.5v7H3zM11.5 4.4 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z" /> },
-  mac: { label: "macOS", icon: <><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5a4.3 4.3 0 0 0-3.4-1.8c-1.4-.1-2.8.9-3.5.9s-1.9-.8-3.1-.8A4.6 4.6 0 0 0 4.5 9.8c-1.7 2.9-.4 7.2 1.2 9.6.8 1.2 1.7 2.5 3 2.4 1.2 0 1.6-.8 3.1-.8s1.8.8 3.1.8 2.1-1.2 2.9-2.4a10 10 0 0 0 1.3-2.7 4.1 4.1 0 0 1-2.7-4.1z" /><path d="M14.1 5.6A4 4 0 0 0 15 2.7a4.1 4.1 0 0 0-2.7 1.4 3.8 3.8 0 0 0-1 2.8 3.4 3.4 0 0 0 2.8-1.3z" /></> },
-  linux: { label: "Linux", icon: <><path d="M12 2c-2.2 0-3.6 1.8-3.6 4.4 0 1.3-.3 2.2-1.2 3.4C5.8 11.6 5 13.6 5 15.6c0 .7.1 1.3.3 1.9-.8.4-1.8.9-1.8 1.7 0 1.2 2.4 1.3 3.3 2.2.7.7 1.4.8 2.2.4.6-.3 1.6-.4 3-.4s2.4.1 3 .4c.8.4 1.5.3 2.2-.4.9-.9 3.3-1 3.3-2.2 0-.8-1-1.3-1.8-1.7.2-.6.3-1.2.3-1.9 0-2-.8-4-2.2-5.8-.9-1.2-1.2-2.1-1.2-3.4C15.6 3.8 14.2 2 12 2z" /><circle cx="10.5" cy="6.5" r=".9" fill="var(--panel2)" /><circle cx="13.5" cy="6.5" r=".9" fill="var(--panel2)" /><path d="M10.8 8.3h2.4L12 9.6z" fill="#e8a33d" /></> },
-};
 function ControlIcon({ name }: { name: keyof typeof controlIcons }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{controlIcons[name]}</svg>;
@@ -50,21 +45,11 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
   const [inputPending, setInputPending] = useState(false);
   const [lastAgentAt, setLastAgentAt] = useState(0);
   const [agentNow, setAgentNow] = useState(0);
-  const notify = useToast();
   const [clipboardPending, setClipboardPending] = useState(false);
   const [clipboardEmpty, setClipboardEmpty] = useState(false);
+  const [clipboardOpen, setClipboardOpen] = useState(false);
+  const [clipboardStale, setClipboardStale] = useState("");
   const [desktopOpen, setDesktopOpen] = useState(false);
-  const [desktopOs, setDesktopOs] = useState<DesktopOs>("windows");
-  const [origin, setOrigin] = useState("https://emuly.xyz");
-  useEffect(() => {
-    // userAgentData is newer and exact (Chromium); the user agent string covers Safari and Firefox.
-    const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.userAgent;
-    setOrigin(window.location.origin);
-    setDesktopOs(/win/i.test(platform) ? "windows" : /mac|iphone|ipad/i.test(platform) ? "mac" : "linux");
-  }, []);
-  const desktopCommand = desktopOs === "windows"
-    ? `powershell -ExecutionPolicy Bypass -c "irm ${origin}/open/${id}.ps1 | iex"`
-    : `curl -fsSL ${origin}/open/${id}.sh | sh`;
   const canvas = useRef<HTMLCanvasElement>(null);
   const stream = usePhoneVideo(id, live, quality, canvas);
   // Each input that can change the phone screen makes the listed screen elements old (screen-elements.tsx).
@@ -107,7 +92,7 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
           attempt.signal.throwIfAborted();
           if (performance.now() - lastHttp < 5000) return;
           lastHttp = performance.now();
-          const response = await fetch(endpoint, { cache: "no-store",
+          const response = await fetch(endpoint, { cache: "no-store", headers: SCREEN_ACCEPT,
             signal: AbortSignal.any([attempt.signal, AbortSignal.timeout(15_000)]) });
           if (!response.ok) throw new Error("Screen unavailable");
           blob = await response.blob();
@@ -327,18 +312,28 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
   }
   function readClipboard(copyKey: 0 | 1) {
     if (!video.active) return;
+    // One popover at a time beside the phone.
+    setDesktopOpen(false);
+    setSpot(false);
+    setClipboardOpen(true);
+    setClipboardStale(video.clipboard?.text ?? "");
     video.clearClipboard();
     setClipboardEmpty(false);
     setClipboardPending(true);
     if (!video.send({ type: "get-clipboard", copyKey })) { setClipboardPending(false); setClipboardEmpty(true); }
   }
   function closeClipboard() {
+    setClipboardOpen(false);
     video.clearClipboard();
     setClipboardPending(false);
     setClipboardEmpty(false);
   }
   const clipboardCapable = video.active && video.capabilities.includes("clipboard");
-  const phoneClipboard = video.clipboard;
+  const clipboardView: ClipboardView | null = !clipboardOpen
+    // Closed stays closed, also when the phone answers late.
+    ? null : video.clipboard ? { kind: "text", text: video.clipboard.text }
+      : clipboardPending ? { kind: "reading", stale: clipboardStale }
+        : clipboardEmpty ? { kind: "empty" } : null;
 
   // "Fast" badge on "Open on your computer": desktop only (phones cannot run scrcpy). Each phone shows it
   // on its first BADGE_VISITS page visits, so a new phone starts again; opening the panel ends it for that phone.
@@ -371,6 +366,7 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
     return () => clearTimeout(timer);
   }, [spot]);
   function spotlight() {
+    closeClipboard();
     setSpot(true);
     desktopButton.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }
@@ -466,25 +462,11 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
           disabled={!fresh || !clipboardCapable} onClick={() => readClipboard(0)}>
           <ControlIcon name="clipboard" /><span className={s.tooltip}>Copy from phone</span>
         </button>
-        {(phoneClipboard || clipboardPending || clipboardEmpty) && <div className={s.clipboardPanel} role="status">
-          <div className={s.clipboardHead}>
-            <span>Phone clipboard</span>
-            <button type="button" className={s.clipboardClose} aria-label="Close clipboard" onClick={closeClipboard}>×</button>
-          </div>
-          {phoneClipboard
-            ? <textarea readOnly value={phoneClipboard.text} aria-label="Text copied from the phone" onFocus={event => event.currentTarget.select()} />
-            : <p className={s.clipboardHint}>{clipboardPending ? "Reading the phone clipboard…" : "Nothing on the phone clipboard. Select text in an app, press Copy, then try again."}</p>}
-          <div className={s.clipboardActions}>
-            {phoneClipboard && <Button type="button" tiny variant="ghost"
-              onClick={() => { if (phoneClipboard) void copyText(phoneClipboard.text, notify, "Copied from the phone"); }}>Copy to computer</Button>}
-            <Button type="button" tiny variant="ghost" disabled={!video.active} onClick={() => readClipboard(1)}>Copy selected text</Button>
-          </div>
-        </div>}
+        {clipboardView && <PhoneClipboard view={clipboardView} canRead={video.active} onReadSelection={() => readClipboard(1)} onClose={closeClipboard} />}
       </div>
-      {/* Placeholder: the scripts behind these commands are not built yet. */}
       <div className={s.clipboardAnchor}>
         <button ref={desktopButton} type="button" className={`${s.control} ${spot ? s.spot : ""} ${showBadge ? s.promoted : ""}`} aria-label="Open on your computer" aria-expanded={desktopOpen}
-          onClick={() => { badgeDone(); setSpot(false); setDesktopOpen(open => !open); }}>
+          onClick={() => { badgeDone(); setSpot(false); closeClipboard(); setDesktopOpen(open => !open); }}>
           <ControlIcon name="desktop" /><span className={s.tooltip}>Open on your computer</span>
           {showBadge && !spot && <span className={s.badge} aria-hidden="true">Fast</span>}
         </button>
@@ -492,28 +474,12 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
           <strong>Fast video</strong>
           <span>Connects straight to your codespace phone.</span>
         </div>}
-        {desktopOpen && <div className={`${s.clipboardPanel} ${s.desktopPanel}`} role="dialog" aria-label="Open on your computer">
-          <div className={s.clipboardHead}>
-            <span>Open in its own window</span>
-            <button type="button" className={s.clipboardClose} aria-label="Close" onClick={() => setDesktopOpen(false)}>×</button>
-          </div>
-          <p className={s.clipboardHint}>Faster video: connects straight to your codespace phone.</p>
-          <div className={s.osTabs} role="tablist" aria-label="Your system">
-            {(Object.keys(osLogos) as DesktopOs[]).map(os => <button key={os} type="button" role="tab" aria-selected={desktopOs === os}
-              aria-label={osLogos[os].label} title={osLogos[os].label} className={s.osTab} onClick={() => setDesktopOs(os)}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{osLogos[os].icon}</svg></button>)}
-          </div>
-          <div className={s.command}>
-            <code>{desktopCommand}</code>
-            <button type="button" className={s.commandCopy} aria-label="Copy command"
-              onClick={() => void copyText(desktopCommand, notify, "Command copied")}><ControlIcon name="clipboard" /></button>
-          </div>
-        </div>}
+        {desktopOpen && <DesktopPopover id={id} onClose={() => setDesktopOpen(false)} />}
       </div>
       <RecordButton id={id} video={video} />
       <ScreenshotButton id={id} disabled={!frame && !video.painted} capture={async () => {
         const blob = video.painted && showCanvas ? await new Promise<Blob | null>(resolve => canvas.current!.toBlob(resolve, "image/png")) : null;
-        return blob ?? (frame ? await (await fetch(frame)).blob() : null);
+        return blob ?? (frame ? await asPng(await (await fetch(frame)).blob()) : null);
       }} />
     </div>
     </div>
@@ -526,6 +492,19 @@ export function PhoneScreen({ id, live, resting, quality = "auto", aspect = 0.5,
     {video.directBlocked && <NetworkNotice onDirect={spotlight} />}
   </div>;
 
+}
+
+/** The clipboard and the .png download need a real PNG. screen.png can be a lossless WebP. */
+async function asPng(blob: Blob): Promise<Blob | null> {
+  // The frame socket sends a PNG with no type. Only a WebP needs new bytes.
+  if (blob.type !== "image/webp") return blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width; canvas.height = bitmap.height;
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+    return await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  } finally { bitmap.close(); }
 }
 
 /** Copies a screenshot to the clipboard. A small panel then offers to download it. */
@@ -547,9 +526,8 @@ function ScreenshotButton({ id, disabled, capture }: { id: string; disabled: boo
     <button type="button" className={s.control} aria-label="Copy screenshot" title="Copy screenshot" disabled={disabled} onClick={async () => {
       const blob = await capture().catch(() => null);
       if (!blob) { notify("Screenshot unavailable. Try again."); return; }
-      const png = blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
-      const copied = await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]).then(() => true, () => false);
-      setShot({ blob: png, copied });
+      const copied = await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(() => true, () => false);
+      setShot({ blob, copied });
     }}><ControlIcon name="screenshot" /><span className={s.tooltip}>Copy screenshot</span></button>
     {shot && <div className={s.shotPanel} role="status" aria-live="polite">
       <span>{shot.copied ? "Copied" : "Copy blocked"}</span>

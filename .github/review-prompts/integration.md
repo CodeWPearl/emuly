@@ -8,7 +8,8 @@ entry point, intermediate handlers and observable result for each affected path.
 - Check whether an earlier guard, cache or fallback bypasses the new code.
   Search for production callers of each new helper.
 - Trace both success and failure back to the user. Check what the UI displays,
-  what the CLI prints and whether suggested alternatives actually work.
+  what the CLI prints and whether following the exact recovery instructions
+  from the failed state would resolve the problem.
 - Give one concrete request or interaction that would expose a disconnected path.
   Identify any layer you could not verify.
 

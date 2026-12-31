@@ -21,6 +21,13 @@ Judge every change by these rules, in this order:
 3. **Minimal user effort.** Use good defaults and detect what you can, such as the region from the IP. Each extra click, field or setup step needs a strong reason.
 4. **Speed.** Low latency is a feature. Count the network trips (browser → Vercel `bom1` → Turso → codespace) and remove the ones you can. Measure before and after.
 
+## Before changing behavior (everyone)
+
+1. For issue work, read the whole issue, comments, linked PRs and review discussions. Compare the assumptions with the latest target branch. Distinguish merged changes and maintainer decisions from proposals.
+2. Use the [architecture guide](docs/architecture.md) to find the code that owns the decision. Trace the affected dashboard, CLI or API request to the runner where applicable and back to the caller. Reuse existing rules.
+3. Check compatibility with saved phones, older clients and deployed runners. During verification, confirm which revision and runner actually served the request and what the caller received.
+4. Before pushing or requesting review, refresh the target branch. If it changed, revisit affected assumptions and rerun the relevant checks.
+
 ## Before requesting a PR review
 
 Only PRs opened by the GitHub account `codewarnab` are exempt from this contributor workflow.
@@ -28,7 +35,7 @@ All other project rules still apply.
 
 1. Before editing, read the [contributing guide](.github/CONTRIBUTING.md), the whole linked issue including its evidence section, and the relevant code and tests.
 2. Map each requirement to a check. Identify existing coverage and capture the current behavior when a comparison is needed.
-3. Keep the diff focused. Trace the affected dashboard, CLI or API entry point through to the runner where applicable. Verify what the caller actually receives.
+3. Keep the diff focused. Choose the [checks for your change](docs/contributor-verification.md#checks-by-change).
 4. Follow the [independent review table](docs/contributor-verification.md#independent-reviews). For each required pass, give a fresh reviewer the matching prompt, the original issue and the final diff without your conclusions. Run passes in parallel where supported. Resolve findings and repeat affected reviews after material changes.
 5. End the PR with [Not tested](docs/contributor-verification.md#not-tested). Keep missing mandatory evidence in draft unless the issue accepts a documented limitation or the maintainer explicitly waives it.
 

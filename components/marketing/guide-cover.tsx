@@ -3,6 +3,7 @@ import s from "./article-page.module.css";
 
 const topics: Record<string, [LucideIcon, string]> = {
   "/free-cloud-android-emulator-for-ai-agents": [Bot, "Agent"],
+  "/claude-duet-android-emulator": [Bot, "Duet"],
   "/android-mcp-for-ai-agents": [Plug, "MCP"],
   "/test-apk-online": [Box, "APK"],
   "/android-emulator-in-github-codespaces": [Terminal, "Codespaces"],
@@ -12,7 +13,7 @@ const topics: Record<string, [LucideIcon, string]> = {
 };
 
 export function GuideCover({ path }: { path: string }) {
-  const [Icon, label] = topics[path] ?? [ChartColumn, "Compare"];
+  const [Icon, label] = path.startsWith("/android-emulator/") ? [Bot, "Agent"] as const : topics[path] ?? [ChartColumn, "Compare"];
   return <svg className={s.cover} viewBox="0 0 360 280" fill="none" aria-hidden="true">
     <defs>
       <linearGradient id="screen" x2="0.8" y2="1">

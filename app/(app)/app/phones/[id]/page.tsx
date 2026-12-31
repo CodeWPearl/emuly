@@ -40,6 +40,8 @@ import { StorageNotice } from "@/components/phone/storage-notice";
 import { storageState } from "@/lib/phone/storage-state";
 import { PhoneLinks } from "@/components/phone/phone-links";
 import { AgentTasks } from "@/components/phone/agent-tasks";
+import { SpeedNote } from "@/components/phone/speed-note";
+import { speedNoteOpen } from "../../../../../lib/shared/speed-note";
 import { env } from "../../../../../lib/env";
 import { optionalRead } from "../../../../../lib/optional-read";
 import { DEFAULT_ANDROID_VERSION } from "../../../../../lib/shared/phone-images";
@@ -117,6 +119,9 @@ async function StoredPhone({ phone, user, search }: {
   const star = screenReady ? starPrompt(asyncDb(), user.id).catch(() => false) : null;
   const mood = screenReady ? "ready" as const : stage === "stopped" ? "stopped" as const
     : inProgress ? "starting" as const : null;
+  // For people only. A failed read hides the note.
+  const speedNote = user.authKind === "session" && (mood === "ready" || mood === "starting")
+    ? optionalRead("speed note", speedNoteOpen(asyncDb(), user.id)) : null;
   return <>
     <Suspense fallback={null}>
       {phones.then(items => <KeyboardTools phones={(items ?? [phone]).map(item => ({ id: item.id, name: item.name }))} />)}
@@ -159,6 +164,9 @@ async function StoredPhone({ phone, user, search }: {
         </div>
       </section>
       <div>
+        <Suspense fallback={null}>
+          {speedNote?.then(show => show && (mood === "ready" || mood === "starting") && <SpeedNote key={phone.id} id={phone.id} name={phone.name} mood={mood} base={env.baseUrl.replace(/\/$/, "")} />)}
+        </Suspense>
         {mood && <AgentTasks id={phone.id} name={phone.name} mood={mood} base={env.baseUrl.replace(/\/$/, "")} />}
         {storage && <StorageNotice state={storage} phoneId={phone.id} />}
         <Tabs active={tab} phoneId={phone.id} />
