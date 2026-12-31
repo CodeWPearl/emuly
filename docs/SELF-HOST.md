@@ -117,9 +117,9 @@ Keep the `.devcontainer` folders and `phone/scripts` from Emuly on the template 
 | Android | Standard folder under `.devcontainer/` | Google Play folder |
 | --- | --- | --- |
 | 16 | `phone` | `phone-playstore` |
-| 11–15 | `phone-android-13` for Android 13 | `phone-android-13-playstore` for Android 13 |
+| 11–15, 17 | `phone-android-13` for Android 13 | `phone-android-13-playstore` for Android 13 |
 
-Replace `13` with each version from 11 through 15. To use another layout, set
+Replace `13` with each version from 11 through 15, or 17. To use another layout, set
 repository-relative file paths in the Emuly server environment. For example,
 under `services.emuly` in Compose, add
 
@@ -132,7 +132,7 @@ environment:
 ```
 
 Each override applies only to that version and image. Unset paths for Android
-11–15 use the folders above. For Android 16 use the same variables without the
+11–15 and 17 use the folders above. For Android 16 use the same variables without the
 numeric suffix. If unset on a custom template, GitHub chooses its default
 devcontainer. Configure prebuilds separately for each branch and path you use.
 

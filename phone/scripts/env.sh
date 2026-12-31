@@ -32,9 +32,9 @@ kvm_fix() {
 # set_cfg <file> <key> <value>: one key=value line in an AVD config.ini.
 set_cfg() { sed -i "/^$2[ ]*=/d" "$1"; echo "$2=$3" >> "$1"; }
 
-# Match only the API levels and image types offered in lib/shared/phone-images.ts.
+# Match only the Android versions and image types offered in lib/shared/phone-images.ts.
 valid_phone_image() {
-  local pattern='^system-images;android-(30|31|33|34|35|36);google_apis(_playstore)?;x86_64$'
+  local pattern='^system-images;android-(30|31|33|34|35|36|37\.2);google_apis(_playstore)?;x86_64$'
   [[ "$1" =~ $pattern ]]
 }
 
@@ -63,9 +63,16 @@ creation_age_s() {
 free_disk_mb() { df -Pm / | awk 'NR==2 {print $4}'; }
 
 # The free space that an SDK install needs: the zip and the unpacked image are on the disk together.
-# Android 13's standard image is 8.2 GB and used 9.9 GB at its peak. Android 12's is 4.3 GB; the others were not measured.
+# Android 13's standard image is 8.2 GB and used 9.9 GB at its peak. Android 12's is 4.3 GB.
+# Android 17's zips are 2.5 GB. Unpacked, its standard image is 8.8 GB and its Google Play image is 4.9 GB, plus 1.3 GB
+# for the emulator and tools (file sizes, measured on a PC). The other images were not measured.
 image_space_mb() {
-  case "$1" in *";android-33;"*) echo 11264 ;; *) echo 7168 ;; esac
+  case "$1" in
+    *";android-37.2;google_apis;"*) echo 12800 ;;
+    *";android-37.2;"*) echo 8704 ;;
+    *";android-33;"*) echo 11264 ;;
+    *) echo 7168 ;;
+  esac
 }
 
 # Android 13's standard system.img is 8.2 GB, and 5 GB of it is empty blocks. This gives them back to the disk; the

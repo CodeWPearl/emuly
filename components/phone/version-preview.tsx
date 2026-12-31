@@ -4,6 +4,7 @@ import p from "./device-preview.module.css";
 export type Support = "yes" | "part" | "no";
 /** What differs between the images. Keep in step with "Android version" in content/skills/emuly-playbook/SKILL.md. */
 const FACTS: Record<number, { year: number; arm: Support; talkback: Support }> = {
+  17: { year: 2026, arm: "yes", talkback: "yes" },
   16: { year: 2025, arm: "yes", talkback: "yes" },
   15: { year: 2024, arm: "yes", talkback: "part" },
   14: { year: 2023, arm: "yes", talkback: "part" },
