@@ -4,14 +4,17 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { Select } from "@/components/ui/select";
 import { DEFAULT_DEVICE_PRESET, DEVICE_PRESETS } from "@/lib/shared/device-presets";
 import { IDLE_MAX, IDLE_MIN, IDLE_PRESETS, idleLabel } from "@/lib/shared/idle";
-import { ANDROID_VERSIONS, DEFAULT_ANDROID_VERSION } from "@/lib/shared/phone-images";
+import { ANDROID_VERSIONS, COMING_SOON_VERSIONS, DEFAULT_ANDROID_VERSION } from "@/lib/shared/phone-images";
 import { DEFAULT_PLAY_STORE, PHONE_HOST } from "@/lib/shared/phone-config";
 import { DevicePreview } from "./device-preview";
 import { androidLimits, VersionPreview } from "./version-preview";
 import f from "./new-phone-fields.module.css";
 
 const TYPES = DEVICE_PRESETS.map(item => ({ value: item.id, label: item.label, note: item.width ? `${item.width} × ${item.height}` : undefined }));
-const VERSIONS = ANDROID_VERSIONS.map(item => ({ value: String(item.version), label: `Android ${item.version}`, note: item.version === DEFAULT_ANDROID_VERSION ? "Default" : undefined }));
+const VERSIONS = ANDROID_VERSIONS.map(item => {
+  const soon = COMING_SOON_VERSIONS.includes(item.version);
+  return { value: String(item.version), label: `Android ${item.version}`, disabled: soon, note: soon ? "Coming soon" : item.version === DEFAULT_ANDROID_VERSION ? "Default" : undefined };
+});
 const IDLE = [...IDLE_PRESETS.map(minutes => ({ value: String(minutes), label: idleLabel(minutes) })), { value: "custom", label: "Custom", note: `${IDLE_MIN}–${IDLE_MAX} min` }];
 
 /** The choices of the New phone dialog: a settings list with one line for each choice. */
