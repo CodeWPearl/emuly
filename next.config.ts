@@ -9,8 +9,9 @@ import { skillVersion } from "./lib/agent-runbook.ts";
 // so every other route gets the hash at build time. CR removed, as app/v1/cli/route.ts serves the file.
 const cliSha7 = createHash("sha256").update(readFileSync("bin/emuly.mjs", "utf8").split(String.fromCharCode(13)).join("")).digest("hex").slice(0, 7);
 // Each guide serves HTML or Markdown by Accept. Keep in step with lib/articles/index.ts.
+// The agent guides and the Android version guides, such as /android-emulator/android-17.
 const AGENT_GUIDE = "/android-emulator/:agent([a-z0-9-]+)";
-const GUIDE_PATHS = [AGENT_GUIDE, "/run-android-emulator-in-the-cloud-free", "/free-cloud-android-emulator-for-ai-agents", "/claude-duet-android-emulator", "/android-emulator-in-github-codespaces", "/test-apk-online", "/android-emulator-for-low-ram-laptop", "/android-emulator-without-vt-x",
+const GUIDE_PATHS = [AGENT_GUIDE, "/android-emulator", "/test-app-on-different-android-versions", "/android-emulator-with-play-store", "/run-android-emulator-in-the-cloud-free", "/free-cloud-android-emulator-for-ai-agents", "/claude-duet-android-emulator", "/android-emulator-in-github-codespaces", "/test-apk-online", "/android-emulator-for-low-ram-laptop", "/android-emulator-without-vt-x",
   "/pricing", "/android-mcp-for-ai-agents", "/alternatives", "/alternatives/genymotion-cloud", "/alternatives/appetize", "/alternatives/browserstack",
   "/vs", "/vs/genymotion-cloud", "/vs/appetize", "/vs/browserstack"];
 
