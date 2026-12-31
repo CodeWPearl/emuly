@@ -73,9 +73,10 @@ test("a prebuild does not wait or settle for 6 GB, and does not make ~/emuly", t
   assert.equal(existsSync(join(result.home, "emuly")), false);
 });
 
-test("the image install asks for more room for Android 13", t => {
-  const { output } = run(t, `image_space_mb "system-images;android-33;google_apis;x86_64"; image_space_mb "system-images;android-31;google_apis;x86_64"`, [1]);
-  assert.match(output, /^11264\n7168\n/);
+test("the image install asks for more room for Android 13 and 17", t => {
+  const images = ["android-33;google_apis", "android-31;google_apis", "android-37.2;google_apis", "android-37.2;google_apis_playstore"];
+  const { output } = run(t, images.map(image => `image_space_mb "system-images;${image};x86_64"`).join("; "), [1]);
+  assert.match(output, /^11264\n7168\n12800\n8704\n/);
 });
 
 test("the empty blocks of an image go back to the disk, and a disk that cannot do that does not stop setup", t => {

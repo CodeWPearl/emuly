@@ -17,11 +17,11 @@ function validBranch(ref: string) {
 //   EMULY_TEMPLATE_REPO=owner/name  EMULY_TEMPLATE_REPOSITORY_ID=<id>  EMULY_TEMPLATE_REF=<branch>
 //   EMULY_DEVCONTAINER_PATH=.devcontainer/phone/devcontainer.json
 //   (Google Play phones: EMULY_PLAYSTORE_DEVCONTAINER_PATH=.devcontainer/phone-playstore/devcontainer.json)
-// For older versions append _11 through _15 to either variable (docs/SELF-HOST.md).
+// For the other versions append _11 through _15, or _17, to either variable (docs/SELF-HOST.md).
 // A prebuild matches only one branch and one devcontainer path. Without the path the create call
 // sends none, GitHub skips the prebuild (the codespace shows prebuild=false) and every phone
 // installs Android from the start. Found on 8 Dec 2026 while testing a fork.
-/** The repository and devcontainer for a new phone. Google Play phones and older Android versions use their own devcontainer and prebuild. */
+/** The repository and devcontainer for a new phone. Google Play phones and the other Android versions use their own devcontainer and prebuild. */
 export function templateRepository(playStore = false, version = DEFAULT_ANDROID_VERSION) {
   const custom = Boolean(process.env.EMULY_TEMPLATE_REPO);
   const repository = custom ? process.env.EMULY_TEMPLATE_REPO! : PHONE_TEMPLATE.repository;

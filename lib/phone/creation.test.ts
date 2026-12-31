@@ -42,7 +42,7 @@ test("each Android version works in the form and API with its own devcontainer, 
     assert.equal(input.devcontainerPath, phoneImage(play, version).devcontainerPath);
     assert.deepEqual(formCreation(form, 45, templateRepository), { input });
   }
-  for (const android_version of [10, 17, "13", null, 13.5]) assert.equal(resolveCreation({ android_version }, 45, templateRepository).issue?.field, "android_version");
+  for (const android_version of [10, 18, "13", null, 13.5]) assert.equal(resolveCreation({ android_version }, 45, templateRepository).issue?.field, "android_version");
   for (const value of ["", "10", "x"]) {
     const form = new FormData();
     form.set("devicePreset", "generic");
@@ -56,15 +56,22 @@ test("the images, machine and Android releases agree with setup, prebuild, devco
   // setup.sh and prebuild.sh both accept an image by this pattern of env.sh.
   const accepted = new RegExp(/local pattern='([^']+)'/.exec(read("phone/scripts/env.sh"))![1]!);
   for (const script of ["setup", "prebuild"]) assert.match(read(`phone/scripts/${script}.sh`), /if valid_phone_image /);
-  for (const api of [29, 32, 37]) assert.doesNotMatch(`system-images;android-${api};google_apis;x86_64`, accepted);
+  for (const api of [29, 32, 37, "37.0", "37x2"]) assert.doesNotMatch(`system-images;android-${api};google_apis;x86_64`, accepted);
   assert.equal(DEFAULT_ANDROID_VERSION, 16);
+  const devcontainer = (path: string) => JSON.parse(read(path).replace(/^\s*\/\/.*$/gm, ""));
+  // Each devcontainer is a full copy of the standard one: only the name and the image command differ.
+  const shared = (container: Record<string, unknown>) => ({ ...container, name: "", onCreateCommand: "" });
+  const standard = shared(devcontainer(PHONE_IMAGES.standard.devcontainerPath));
   for (const { version, api } of ANDROID_VERSIONS) for (const play of [false, true]) {
     const { image, devcontainerPath } = phoneImage(play, version);
-    assert.equal(image, `system-images;android-${api};google_apis${play ? "_playstore" : ""};x86_64`);
+    // Android 17's image name has a minor version (37.2). The API level stays 37.
+    const sdk = version === 17 ? "37.2" : api;
+    assert.equal(image, `system-images;android-${sdk};google_apis${play ? "_playstore" : ""};x86_64`);
     assert.match(image, accepted);
     // The runner reads both values from the path of the installed image and sends them in /health.
     assert.deepEqual(installedImage(`image.sysdir.1=${image.replaceAll(";", "/")}/`), { apiLevel: api, playStore: play });
-    const container = JSON.parse(read(devcontainerPath).replace(/^\s*\/\/.*$/gm, ""));
+    const container = devcontainer(devcontainerPath);
+    assert.deepEqual(shared(container), standard, devcontainerPath);
     assert.ok(container.onCreateCommand.includes("EMULY_IMAGE='" + image + "'"));
     assert.deepEqual(container.hostRequirements, {
       cpus: PHONE_HOST.cores, memory: PHONE_HOST.memoryGB + "gb", storage: PHONE_HOST.diskGB + "gb",

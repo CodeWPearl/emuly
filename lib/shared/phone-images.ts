@@ -16,16 +16,17 @@ export const PHONE_IMAGES = {
 
 type PhoneImage = { image: string; devcontainerPath: string };
 
-function olderAndroid(version: number, api: number) {
+// `sdk` is the version in Google's image name. From Android 17 it has a minor number, such as 37.2.
+function androidImages(version: number, api: number, sdk = String(api)) {
   const path = `.devcontainer/phone-android-${version}`;
   return {
     version, api,
     standard: {
-      image: `system-images;android-${api};google_apis;x86_64`,
+      image: `system-images;android-${sdk};google_apis;x86_64`,
       devcontainerPath: `${path}/devcontainer.json`,
     },
     playStore: {
-      image: `system-images;android-${api};google_apis_playstore;x86_64`,
+      image: `system-images;android-${sdk};google_apis_playstore;x86_64`,
       devcontainerPath: `${path}-playstore/devcontainer.json`,
     },
   };
@@ -33,12 +34,13 @@ function olderAndroid(version: number, api: number) {
 
 /** The Android versions of a new phone, newest first. */
 export const ANDROID_VERSIONS = [
+  androidImages(17, 37, "37.2"),
   { version: 16, api: 36, standard: PHONE_IMAGES.standard, playStore: PHONE_IMAGES.playStore },
-  olderAndroid(15, 35),
-  olderAndroid(14, 34),
-  olderAndroid(13, 33),
-  olderAndroid(12, 31),
-  olderAndroid(11, 30),
+  androidImages(15, 35),
+  androidImages(14, 34),
+  androidImages(13, 33),
+  androidImages(12, 31),
+  androidImages(11, 30),
 ] as const;
 
 export const DEFAULT_ANDROID_VERSION = 16;

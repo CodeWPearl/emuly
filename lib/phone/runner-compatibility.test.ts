@@ -17,7 +17,7 @@ test("saved choices: legacy rows are standard generic phones, and a value of a n
   assert.deepEqual(savedChoices({ device_preset: null, play_store: null }), STANDARD);
   assert.deepEqual(savedChoices({ device_preset: "pixel_9", play_store: 1 }), { preset: "pixel_9", playStore: true, androidVersion: 16 });
   assert.deepEqual(savedChoices({ android_version: 13 }), { ...STANDARD, androidVersion: 13 });
-  for (const row of [{ device_preset: "pixel_12" }, { device_preset: "" }, { device_preset: "generic", play_store: 2 }, { android_version: 17 }]) assert.equal(savedChoices(row), null);
+  for (const row of [{ device_preset: "pixel_12" }, { device_preset: "" }, { device_preset: "generic", play_store: 2 }, { android_version: 18 }]) assert.equal(savedChoices(row), null);
 });
 
 test("runner fit: a higher version is newer, whatever it says about its files", () => {

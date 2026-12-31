@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { deviceEnv } from "../phone/device-env.ts";
-import { phoneImage } from "./phone-images.ts";
+import { ANDROID_VERSIONS, phoneImage } from "./phone-images.ts";
 import { DEVICE_PRESETS, devicePreset } from "./device-presets.ts";
 
 test("device presets have unique shell-safe ids and give boot.sh plain values", () => {
@@ -21,7 +21,7 @@ test("device presets have unique shell-safe ids and give boot.sh plain values", 
 });
 
 test("every Android version prebuilds the same image the server sends", () => {
-  for (const [version, api] of [[11, 30], [12, 31], [13, 33], [14, 34], [15, 35], [16, 36]] as const) {
+  for (const [version, api] of [[11, 30], [12, 31], [13, 33], [14, 34], [15, 35], [16, 36], [17, "37.2"]] as const) {
     for (const play of [false, true]) {
       const { devcontainerPath } = phoneImage(play, version);
       const command = `EMULY_IMAGE='system-images;android-${api};google_apis${play ? "_playstore" : ""};x86_64'`;
@@ -46,6 +46,27 @@ test("changing Google Play changes only the quoted image, preserving every scree
     assert.equal(deviceEnv(id), `EMULY_IMAGE='system-images;android-36;google_apis;x86_64'\n${hardware}`);
     assert.equal(deviceEnv(id, true), `EMULY_IMAGE='system-images;android-36;google_apis_playstore;x86_64'\n${hardware}`);
   }
+});
+
+// Without both features Android 17's graphics driver crashes at each screenshot. They go to no other version.
+test("boot.sh turns on DMA screen reads for Android 17 only", t => {
+  const boot = readFileSync(new URL("../../phone/scripts/boot.sh", import.meta.url), "utf8");
+  const block = /^features=-Vulkan$[^]*?^flags=\([^)]*\)$/m.exec(boot)?.[0];
+  assert.ok(block, "boot.sh sets features, then flags");
+  const home = mkdtempSync(join(tmpdir(), "emuly-features-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const feature = (config: string | null) => {
+    if (config === null) rmSync(join(home, "config.ini"), { force: true });
+    else writeFileSync(join(home, "config.ini"), config);
+    const out = execFileSync("bash", ["-c", `set -euo pipefail; PORT=5554; avd_dir="$1"; ${block}\nprintf '%s\\n' "\${flags[@]}"`, "_", home.replaceAll("\\", "/")], { encoding: "utf8" });
+    const flags = out.trim().split("\n");
+    return flags[flags.indexOf("-feature") + 1];
+  };
+  for (const { version } of ANDROID_VERSIONS) for (const play of [false, true]) {
+    const config = `hw.lcd.width=720\nimage.sysdir.1=${phoneImage(play, version).image.replaceAll(";", "/")}/\n`;
+    assert.equal(feature(config), version === 17 ? "-Vulkan,GLDirectMem,HasSharedSlotsHostMemoryAllocator" : "-Vulkan", `Android ${version}`);
+  }
+  assert.equal(feature(null), "-Vulkan", "no config.ini");
 });
 
 // The preset part of boot.sh, run on a fake config.ini. avdmanager writes 320x640 with no preset.

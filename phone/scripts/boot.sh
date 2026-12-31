@@ -158,8 +158,17 @@ ph_end
 # (median 36.7 s -> 31.4 s). Icons appeared sooner in only two pairs, and the median
 # wait from picture to icons grew from 12.7 s to 16.8 s. The median 95th-percentile
 # scrolling frame gap grew from 168 ms to 231 ms, with longer gaps in three pairs.
+
+# Android 17's graphics driver aborts when it reads the screen and the emulator does not offer DMA reads
+# ("Assertion failed: !...hasReadColorBufferDma"). A screenshot, the video and the launcher all read it, so Android
+# restarted every 30 s. Emulator 37.3.10 offers DMA reads only with both features below; GLDirectMem alone still
+# crashed (31 Dec 2026, android-37.2 rev 8, standard and Google Play). Other versions keep the emulator's defaults.
+features=-Vulkan
+if grep -qE '^image\.sysdir\.1[ ]*=.*/android-37\.' "$avd_dir/config.ini" 2>/dev/null; then
+  features="$features,GLDirectMem,HasSharedSlotsHostMemoryAllocator"
+fi
 flags=(-no-window -no-boot-anim -gpu swiftshader -no-metrics
-       -feature -Vulkan -camera-back none -camera-front none -port "$PORT"
+       -feature "$features" -camera-back none -camera-front none -port "$PORT"
        -no-snapshot)
 # -no-snapshot skips the load AND stops the save on exit. The save is the 2.5 GB
 # ram.bin write that made every stop take ~20 s and every wake load it again.

@@ -4,6 +4,7 @@ import p from "./device-preview.module.css";
 export type Support = "yes" | "part" | "no";
 /** What differs between the images. Keep in step with "Android version" in content/skills/emuly-playbook/SKILL.md. */
 const FACTS: Record<number, { year: number; arm: Support; talkback: Support }> = {
+  17: { year: 2026, arm: "yes", talkback: "part" },
   16: { year: 2025, arm: "yes", talkback: "yes" },
   15: { year: 2024, arm: "yes", talkback: "part" },
   14: { year: 2023, arm: "yes", talkback: "part" },
@@ -16,8 +17,8 @@ export function androidLimits(version: number): [Support, string][] {
   const lines: [Support, string][] = [];
   if (facts?.arm === "no") lines.push(["no", "ARM-only apps won’t run."]);
   if (facts?.talkback === "no") lines.push(["no", "TalkBack is unavailable."]);
-  if (facts?.talkback === "part") lines.push(["part", version === 15
-    ? "Agents can’t read TalkBack speech."
+  if (facts?.talkback === "part") lines.push(["part", version === 17 ? "Agents can’t move TalkBack between items."
+    : version === 15 ? "Agents can’t read TalkBack speech."
     : "Agents may need a phone restart to read TalkBack speech on first use."]);
   if (version === 11) lines.push(["part", "Audio may drop out when video starts."]);
   return lines;
